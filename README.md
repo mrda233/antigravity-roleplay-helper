@@ -8,11 +8,28 @@
 [![Python](https://img.shields.io/badge/Python-3.x-blue.svg)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Stdlib%20Only)-brightgreen.svg)](#安装指南)
 
-**`antigravity-roleplay-helper`** 是一个专为 **Google Antigravity** 打造的一体化角色扮演（Roleplay）原生插件，将「**低 Token 换卷续写启动包（Remake）**」与「**0 Token 自动识别侧边栏角色立绘看板（RP 立绘）**」合并为单一插件包——跑 RP 时开一个开关全就绪，纯开发时一个开关全静默。
+**`antigravity-roleplay-helper`** 是一个专为 **Google Antigravity** 打造的一体化角色扮演（Roleplay）原生插件，将「**低 Token 换卷续写启动包（Remake）**」、「**Chara Card V2/V3 角色卡库与酒馆互通**」、「**独立聊天世界书（Chat Lorebooks）**」以及「**0 Token 自动识别侧边栏角色立绘看板（RP 立绘）**」合并为单一插件包——跑 RP 时开一个开关全就绪，纯开发时一个开关全静默。
 
 > 与姊妹项目 [antigravity-chat-exporter-novel](https://github.com/mrda233/antigravity-chat-exporter-novel) 的定位区分：
 > - **`antigravity-chat-exporter-novel`**（独立项目）：专注 **长对话归档与电子书/墨水屏阅读**（MD / 小说 TXT / EPUB），通用所有对话；
-> - **`antigravity-roleplay-helper`**（本项目）：专注 **角色扮演体验闭环**（低消耗换卷续写 + 侧边栏角色立绘 + 自然语言角色库管理，纯 Python 标准库零第三方依赖）。
+> - **`antigravity-roleplay-helper`**（本项目）：专注 **角色扮演体验闭环**（角色卡 & 聊天世界书管理 + 第 1 卷 XML 开局打包 + 低消耗换卷续写 + 侧边栏角色立绘，纯 Python 标准库零第三方依赖）。
+
+---
+
+### 效果预览
+
+| 侧边栏立绘看板（自动模式） | 侧边栏立绘看板（手动切换立绘） |
+| :---: | :---: |
+| ![侧边栏立绘看板-自动模式](assets/screenshots/01-portrait-auto.png) | ![侧边栏立绘看板-手动模式](assets/screenshots/02-portrait-manual.png) |
+
+| 全局「RP 角色库」主页 | 角色卡 & 聊天世界书管理 |
+| :---: | :---: |
+| ![全局RP角色库主页](assets/screenshots/03-card-library.png) | ![角色卡与聊天世界书管理](assets/screenshots/04-card-detail.png) |
+
+<p align="center">
+  <strong>选卡开局 · 多选聊天世界书 · 24k Token 预算条 · 一键复制第 1 卷 XML</strong><br>
+  <img src="assets/screenshots/05-greeting-picker.png" alt="选卡开局与开场白轮盘" width="90%">
+</p>
 
 ---
 
@@ -24,16 +41,29 @@
   - **模式一（Native）**：直读本地 Antigravity 日志（`transcript_full.jsonl` / `.db`），仅在首轮自动嗅探 `@` 引用的世界书、角色卡、玩家人设与旧启动包 XML（自动忽略独立 `对话示例` 文件）；
   - **模式二（External）**：支持导入 `.txt` / `.md`（含 **SillyTavern 酒馆导出 `.txt`**、小说导出 `.txt` 与 Markdown 对话，支持带空格角色名且忽略空格差异）。
 - **两段式省 Token + 动态文风锁死**：本地脚本先将原文压成 ≤2.4 万字简报（`brief.md`）喂给模型总结，再无损焊合静态设定与末尾清洁原文；剥离台词后自动探测人称、排版风格、字数与段落密度；插图轮放宽 AI 头部截取并抽取中段高频梗。
-- **无限滚动续写（默认开启，`--no-rolling` 可关）**：第 3 卷起早期卷自动压成 ≤300–500 字核心里程碑（去流水账），梗词典采用 Upsert 增量去重合并。
+- **无限滚动续写（默认开启，`--no-rolling` 可关）**：第 3 卷起早期卷自动压成 ≤300–500 字核心里程碑（去流水账），梗词典采用 Upsert 增量去重合并；已绑定的**聊天世界书**也会在换卷时自动跨卷继承（对话绑定优先，首轮 XML 内嵌兜底）。
 
-#### 模块二：0 Token 侧边栏立绘看板（MCP App + Lifecycle Hook）
+#### 模块二：角色卡库、酒馆双向互通 & 独立聊天世界书（MCP App）
+内置全局侧边栏入口与角色卡管理中心，从「选卡开局」到「酒馆迁移」一站完成：
+- **Chara Card V2/V3 角色卡库 & 第 1 卷 XML 一键开局**：
+  - 统一管理角色设定、角色专属世界书、对话示例（`mes_example`）与多条开场白；选卡页支持直接切换/微调开场白、勾选是否注入对话示例，并实时显示 **24k 三段静态 Token 预算条**（角色设定 / 角色世界书 / 聊天世界书）；
+  - 一键拼装 6 层 XML 开局启动包并复制到剪贴板，同时自动建立单对话与角色卡/专属立绘/聊天世界书的绑定关系。
+- **SillyTavern（酒馆）JSON & PNG 角色卡双向互通**：
+  - 纯 Python 标准库原生实现 PNG `tEXt / iTXt / zTXt` 块编解码与 `chara_card_v3` JSON 规范，零第三方依赖；
+  - **导入**：同时支持 `.json` 与 `.png` 角色卡（按 `ccv3` 优先、`chara` 兜底解析，自动收留干净卡面图作为立绘，并精准分离角色卡内嵌 `character_book`）；
+  - **导出**：在卡片视图、开场白页与详情页均提供统一下拉导出菜单，支持二选一导出为 **酒馆 V3 JSON** 或 **带内嵌元数据的 PNG 角色卡**（双写 `chara` + `ccv3`，自动剔除本机路径与隐私字段，无 PNG 立绘时前端自动转码兜底，落盘 `Downloads` 并自动定位文件夹）。
+- **独立聊天世界书（Chat Lorebooks）**：
+  - 与角色卡本体完全解耦的共享世界观 / 情景 / AU 规则库，管理页提供专属 **「聊天世界书」** Tab，支持新建、编辑、标签分类与 **独立导入酒馆 World Info JSON**（兼容 `entries` 字典、`disable: true` 与 `order/displayIndex/uid` 排序合并）；
+  - 选卡开局时支持**多选叠加**任意聊天世界书并实时联动 24k 预算条；XML 输出采用嵌套 `<worldbook>` 结构（`<character_lorebook>` 在上、`<chat_lorebook id="..." title="..." priority="override">` 在下，空态自动省略），不污染角色卡本体。
+
+#### 模块三：0 Token 侧边栏立绘看板（MCP App + Lifecycle Hook）
 完全不改动主聊天区 DOM 与流式输出，仅在右侧辅助边栏（`aux_pane`）提供一个清爽的 Galgame 风格立绘面板：
-- **0 Token 本地自动识别**：内置轻量 `PreInvocation` Hook + 按标签页独立的对话 ID 解析（同时兼容 `transcript_full.jsonl` 与早期 `.db` 历史对话），根据首轮开场指令 / XML 启动包特征自动识别 RP 对话并匹配角色库；普通开发对话与启动包生成对话自动隐藏，绝不误触。
-- **单对话独立记忆**：每个对话的立绘选择、全身/特写模式、自动/手动模式、隐藏开关均按 `conversation_id` 独立存储——**同一个角色的不同对话/不同分卷可以各自固定不同立绘**，切换标签页互不串台。
-- **代码与隐私数据完全隔离**：个人角色配置（`characters.json`）、立绘图片（`portraits/`）与单对话缓存全部存放在 Antigravity 持久化目录 **`PLUGIN_DATA`** 下，不进入插件代码仓库，更新代码不丢图、提交代码不泄密。
-- **多种加角色 / 放图方式**：
-  - 侧边栏顶部 **`+ 角色`** 弹窗直接创建角色（支持自定义别名、副标题、主题色与外挂本地立绘目录）；
-  - **`+ 导入`** 按钮或直接**拖拽图片**（PNG / WebP / JPG / JFIF / GIF / AVIF）到侧边栏即可导入；
+- **0 Token 本地自动识别**：内置轻量 `PreInvocation` Hook + 按标签页独立的对话 ID 解析（同时兼容 `transcript_full.jsonl` 与早期 `.db` 历史对话），根据首轮开场指令 / XML 启动包特征与对话绑定表自动识别 RP 对话并匹配角色库；普通开发对话与启动包生成对话自动隐藏，绝不误触。
+- **单对话独立记忆与无损清空**：每个对话的立绘选择、全身/特写模式、自动/手动模式、隐藏/清空状态均按 `conversation_id` 独立存储——**同一个角色的不同对话/不同分卷可以各自固定不同立绘**，单对话清空仅写入局部 `cleared` 标记，不破坏对话↔角色绑定，切换标签页互不串台。
+- **代码与隐私数据完全隔离**：个人角色卡（`characters/`、`characters.json`）、聊天世界书（`chat_lorebooks/`）、立绘图片（`portraits/`）与单对话绑定/缓存全部存放在 Antigravity 持久化目录 **`PLUGIN_DATA`** 下，不进入插件代码仓库，更新代码不丢图、提交代码不泄密。
+- **多种加角色 / 放图与管理方式**：
+  - 侧边栏顶部 **`+ 角色`** 创建角色，或直接**导入酒馆 `.json` / `.png` 角色卡**，支持一键 **`↻ 刷新`** 与安全删除（通过 `ignored_folders.json` 防止保留的立绘目录自动复活为伪角色）；
+  - **`+ 导入`** 按钮或直接**拖拽图片**（PNG / WebP / JPG / JFIF / GIF / AVIF）到侧边栏即可添加立绘；
   - **`目录`** 按钮一键打开本机立绘文件夹批量放图；
   - **`rp-portrait-manager` Skill**：任意对话中用自然语言即可增删改角色或挂载外置立绘目录。
 
@@ -63,9 +93,12 @@
 - *"给《对话标题》做第三卷启动包，世界书换用 `@世界书.txt`，角色设定用 `@角色卡.txt`"*
 - *"帮我把 `@酒馆导出记录.txt` 做成反重力续写启动包，配上 `@世界书.txt` 和 `@角色卡.txt`"*
 
-#### 2. 侧边栏立绘与角色库管理
-- 点击右侧边栏 **`+`** → **「RP 立绘」** 打开面板，点 **`+ 角色`** 创建角色后直接拖入立绘即可；
-- 或直接用自然语言说：
+#### 2. 角色卡库、聊天世界书与侧边栏立绘
+- 点击右侧边栏 **`+`** → **「RP 立绘」**（或从全局侧边栏入口）打开面板：
+  - 点 **`+ 角色`** 手动建卡，或直接**导入酒馆 `.json` / `.png` 角色卡**，拖入立绘即可使用；
+  - 切到 **「聊天世界书」** Tab 可新建或**导入酒馆独立 World Info `.json`**；
+  - 点击任意角色卡片进入选卡页，挑选开场白与要叠加的聊天世界书，查看 24k 预算条后一键复制第 1 卷 XML 启动包开局，或随时通过导出菜单导出为酒馆 V3 JSON / PNG 角色卡；
+- 也可以直接用自然语言管理角色库：
   - *"把新角色加进立绘角色库，别名 XXX，副标题 XXX"*
   - *"给某个角色挂载本地立绘目录 `D:\Portraits\...`"*
   - *"看看立绘角色库里现在有哪些角色"*
@@ -80,17 +113,26 @@ antigravity-roleplay-helper/
 ├── mcp_config.json                 # 跨机便携 MCP Server 配置（零硬编码路径）
 ├── hooks.json                      # 0-Token 本地 RP 自动识别 Hook
 ├── characters.example.json         # 通用角色配置示例模板
+├── assets/
+│   ├── logo.svg                    # 插件图标
+│   └── screenshots/                # README 效果预览截图
+├── sidecars/
+│   └── rp_portrait/                # 全局侧边栏入口配置
 ├── templates/
 │   └── startup_pack.xml.tmpl       # 6 层 XML 续写启动包模板
 ├── ui/
-│   └── portrait_app.html           # 单文件自包含 MCP App 立绘前端
+│   └── portrait_app.html           # 单文件自包含 MCP App 前端（立绘看板 + 角色卡库 + 聊天世界书）
 ├── scripts/
 │   ├── run_python.cmd              # Windows 通用 Python 3 启动器（跳过 WindowsApps 空壳）
 │   ├── run_remake.ps1              # Remake Windows 免探测启动器
 │   ├── remake_chat.py              # Remake CLI（--list / --search / --prepare / --assemble）
 │   ├── adapters.py                 # Native + External 双模式读取层
 │   ├── analyzer.py                 # 动态文风探测 + 压缩简报 + 末尾锚点筛选
-│   ├── detector.py                 # 0-Token RP 识别 + 角色库 + 单对话偏好管理
+│   ├── character_store.py          # Chara Card V2/V3 存储 + 酒馆 JSON/PNG 编解码 + 孤儿目录忽略
+│   ├── lorebook_store.py           # 独立聊天世界书存储 + 酒馆 World Info JSON 导入合并
+│   ├── binding_store.py            # 单对话↔角色 / 专属立绘 / 聊天世界书绑定表
+│   ├── xml_builder.py              # 第 1 卷 6 层 XML & 嵌套 <worldbook> 拼装与解析
+│   ├── detector.py                 # 0-Token RP 识别 + 单对话偏好管理
 │   ├── hook_pre_invocation.py      # PreInvocation Hook 入口
 │   ├── mcp_server.py               # 纯 Python 标准库 SEP-1865 MCP App 服务
 │   └── manage_characters.py        # 角色库管理 CLI
@@ -143,14 +185,31 @@ antigravity-roleplay-helper/
 [![Python](https://img.shields.io/badge/Python-3.x-blue.svg)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Stdlib%20Only)-brightgreen.svg)](#installation)
 
-**`antigravity-roleplay-helper`** is an all-in-one native **Google Antigravity** plugin for long-form roleplay, unifying **low-token XML continuation startup packs (`roleplay-remake`)** and a **zero-token auto-detecting side-pane character portrait viewer (`RP 立绘`)** in a single toggleable bundle.
+**`antigravity-roleplay-helper`** is an all-in-one native **Google Antigravity** plugin for long-form roleplay, unifying **low-token XML continuation startup packs (`roleplay-remake`)**, a **Chara Card V2/V3 library with SillyTavern JSON/PNG I/O**, **independent Chat Lorebooks**, and a **zero-token auto-detecting side-pane character portrait viewer (`RP 立绘`)** in a single toggleable bundle.
 
 Zero Python third-party dependencies — 100% Python standard library.
 
+### Screenshots
+
+| Side-Pane Portrait (Auto Mode) | Side-Pane Portrait (Manual Switch) |
+| :---: | :---: |
+| ![Side-Pane Portrait Auto](assets/screenshots/01-portrait-auto.png) | ![Side-Pane Portrait Manual](assets/screenshots/02-portrait-manual.png) |
+
+| Global Character Card Library | Card & Chat Lorebook Manager |
+| :---: | :---: |
+| ![Global Character Card Library](assets/screenshots/03-card-library.png) | ![Card and Chat Lorebook Manager](assets/screenshots/04-card-detail.png) |
+
+<p align="center">
+  <strong>Greeting Picker · Multi-Select Chat Lorebooks · 24k Static Token Meter · 1-Click Volume-1 XML</strong><br>
+  <img src="assets/screenshots/05-greeting-picker.png" alt="Greeting Picker and Chat Lorebooks" width="90%">
+</p>
+
 ### Highlights
-- **Continuation Startup Packs (`roleplay-remake`)**: Compress 100k–170k+ token RP chats (native Antigravity `.jsonl`/`.db` or external SillyTavern/Markdown/TXT logs) into 5k–10k token 6-layer XML startup packs with automatic POV/style detection, milestone-tiered rolling memory, and meme/motif upsert deduplication.
-- **Zero-Token Side-Pane Portrait Viewer (MCP App + Hook)**: Displays character portraits cleanly in the auxiliary side pane without touching the main chat DOM. Auto-detects RP chats (both `.jsonl` and legacy `.db`), stays hidden in normal dev chats, remembers portrait & display preferences **independently per conversation**, and supports drag-and-drop import, external directory mounting, and `+ 角色` GUI creation.
-- **Strict Code / Personal Data Separation**: All personal character definitions (`characters.json`), portrait images (`portraits/`), and per-conversation caches live inside Antigravity's isolated `PLUGIN_DATA` directory — never inside the git repository.
+- **Continuation Startup Packs (`roleplay-remake`)**: Compress 100k–170k+ token RP chats (native Antigravity `.jsonl`/`.db` or external SillyTavern/Markdown/TXT logs) into 5k–10k token 6-layer XML startup packs with automatic POV/style detection, milestone-tiered rolling memory, meme/motif upsert deduplication, and automatic cross-volume inheritance of bound Chat Lorebooks.
+- **Chara Card V2/V3 Library & SillyTavern JSON/PNG I/O**: Manage character personas, embedded character lorebooks, `mes_example`, and multiple greetings in a global or side-pane library. Import/export SillyTavern V3 `.json` and `.png` cards using a pure-stdlib PNG chunk codec (`ccv3` / `chara`), and assemble 1-click Volume-1 6-layer XML startup packs with a live **24k 3-segment static token budget meter**.
+- **Independent Chat Lorebooks**: Store reusable worldviews, scenarios, and AU rules separately from character cards (`PLUGIN_DATA/chat_lorebooks/`), import standalone SillyTavern World Info JSON files, multi-select lorebooks per session, and inject them cleanly as nested `<worldbook>` blocks (`<character_lorebook>` + `<chat_lorebook priority="override">`).
+- **Zero-Token Side-Pane Portrait Viewer (MCP App + Hook)**: Displays character portraits cleanly in the auxiliary side pane without touching the main chat DOM. Auto-detects RP chats (both `.jsonl` and legacy `.db`), stays hidden in normal dev chats, remembers portrait, clear-state, and display preferences **independently per conversation**, and supports drag-and-drop import, external directory mounting, safe deletion (`ignored_folders.json`), manual refresh, and `+ 角色` GUI creation.
+- **Strict Code / Personal Data Separation**: All personal character cards (`characters/`, `characters.json`), chat lorebooks (`chat_lorebooks/`), portrait images (`portraits/`), and per-conversation bindings/caches live inside Antigravity's isolated `PLUGIN_DATA` directory — never inside the git repository.
 - **Natural-Language Character Library Manager (`rp-portrait-manager`)**: Add, update, list, or mount external portrait folders via natural language in any conversation.
 
 ### Installation

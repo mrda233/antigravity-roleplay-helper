@@ -19,3 +19,6 @@ portraits/*
 *.gif
 *.bmp
 *.avif
+
+# Allow README showcase screenshots
+!assets/screenshots/*.png
