@@ -17,14 +17,20 @@ Compatible with SillyTavern Chara Card V2 & V3 JSON exports:
 Pure Python standard library (zero third-party dependencies).
 """
 
+import base64
 import datetime
 import json
 import os
 import re
+import struct
 import time
 import uuid
+import zlib
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+TAVERN_PNG_KEYWORDS = {"chara", "ccv3"}
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".jfif", ".webp", ".gif", ".bmp", ".avif"}
 ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]")
@@ -119,6 +125,41 @@ def character_file_path(data_dir: Path, char_id: str) -> Path:
     return characters_dir(data_dir) / f"{safe}.json"
 
 
+def _ignored_folders_path(data_dir: Path) -> Path:
+    return data_dir / "ignored_folders.json"
+
+
+def _load_ignored_folders(data_dir: Path) -> set:
+    raw = _read_json(_ignored_folders_path(data_dir), {})
+    items = raw.get("ignored_folders") if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+    return {clean_text(x).lower() for x in (items or []) if clean_text(x)}
+
+
+def _save_ignored_folders(data_dir: Path, folders: set) -> None:
+    cleaned = sorted({clean_text(x).lower() for x in folders if clean_text(x)})
+    _write_json_atomic(_ignored_folders_path(data_dir), {"version": 1, "ignored_folders": cleaned})
+
+
+def _ignore_folder(data_dir: Path, folder_name: str) -> None:
+    key = clean_text(folder_name).lower()
+    if not key:
+        return
+    ignored = _load_ignored_folders(data_dir)
+    if key not in ignored:
+        ignored.add(key)
+        _save_ignored_folders(data_dir, ignored)
+
+
+def _unignore_folder(data_dir: Path, folder_name: str) -> None:
+    key = clean_text(folder_name).lower()
+    if not key:
+        return
+    ignored = _load_ignored_folders(data_dir)
+    if key in ignored:
+        ignored.discard(key)
+        _save_ignored_folders(data_dir, ignored)
+
+
 # ---------------------------------------------------------------------------
 # Character book & greetings carousel helpers
 # ---------------------------------------------------------------------------
@@ -186,7 +227,7 @@ def extract_worldbook_text(card_or_book: Any) -> str:
 
 
 def make_single_entry_book(content: str, name: str = "角色世界书") -> Dict[str, Any]:
-    """Build a standard V2 character_book with a single constant entry."""
+    """Build a standard V2/V3 character_book with a single constant entry."""
     return {
         "name": meaningful_text(name) or "角色世界书",
         "entries": [
@@ -201,6 +242,69 @@ def make_single_entry_book(content: str, name: str = "角色世界书") -> Dict[
                 "extensions": {},
             }
         ],
+    }
+
+
+def build_tavern_export_book(content: str, name: str = "角色世界书") -> Dict[str, Any]:
+    """
+    Build a SillyTavern-compatible V3 character_book with at most ONE
+    consolidated constant entry (matching SillyTavern's full entry schema).
+    """
+    book_name = meaningful_text(name) or "角色世界书"
+    wb_text = meaningful_text(content)
+    entries: List[Dict[str, Any]] = []
+    if wb_text:
+        entries.append(
+            {
+                "id": 0,
+                "keys": [],
+                "secondary_keys": [],
+                "comment": book_name,
+                "content": wb_text,
+                "constant": True,
+                "selective": True,
+                "insertion_order": 100,
+                "enabled": True,
+                "position": "after_char",
+                "use_regex": True,
+                "extensions": {
+                    "position": 1,
+                    "exclude_recursion": False,
+                    "display_index": 0,
+                    "probability": 100,
+                    "useProbability": True,
+                    "depth": 0,
+                    "selectiveLogic": 0,
+                    "outlet_name": "",
+                    "group": "",
+                    "group_override": False,
+                    "group_weight": 100,
+                    "prevent_recursion": False,
+                    "delay_until_recursion": False,
+                    "scan_depth": None,
+                    "match_whole_words": None,
+                    "use_group_scoring": False,
+                    "case_sensitive": None,
+                    "automation_id": "",
+                    "role": 0,
+                    "vectorized": False,
+                    "sticky": 0,
+                    "cooldown": 0,
+                    "delay": 0,
+                    "match_persona_description": False,
+                    "match_character_description": False,
+                    "match_character_personality": False,
+                    "match_character_depth_prompt": False,
+                    "match_scenario": False,
+                    "match_creator_notes": False,
+                    "triggers": [],
+                    "ignore_budget": False,
+                },
+            }
+        )
+    return {
+        "entries": entries,
+        "name": book_name,
     }
 
 
@@ -709,7 +813,8 @@ def save_card(
     target_path = character_file_path(data_dir, cid)
     _write_json_atomic(target_path, norm)
 
-    # Ensure primary portrait directory exists
+    # Ensure primary portrait directory exists and un-ignore if previously deleted
+    _unignore_folder(data_dir, rp["folder"])
     sd = Path(rp["sprite_dir"])
     primary_dir = sd if sd.is_absolute() else (data_dir / sd)
     primary_dir.mkdir(parents=True, exist_ok=True)
@@ -760,17 +865,487 @@ def import_tavern_json(
     return save_card(data_dir, payload, char_id=char_id)
 
 
-def delete_character(data_dir: Path, name_or_id: str) -> bool:
-    """Delete <PLUGIN_DATA>/characters/<id>.json (never deletes portrait images on disk)."""
+def export_tavern_json(
+    data_dir: Path,
+    char_id: str,
+    plugin_root: Optional[Path] = None,
+) -> Optional[Tuple[str, Dict[str, Any]]]:
+    """
+    Build a SillyTavern V3 JSON export payload matching SillyTavern's standard
+    chara_card_v3 schema, with a single consolidated constant character_book
+    entry and sanitized portable extensions (never leaking local disk paths).
+    Returns (suggested_filename, export_dict) or None if character not found.
+    """
     ensure_migrated(data_dir)
-    card = load_card(data_dir, name_or_id)
+    card = load_card(data_dir, char_id)
     if not card:
+        # Fallback for an auto-discovered orphan portrait folder
+        low = clean_text(char_id).lower()
+        for ch in list_characters(data_dir, plugin_root=plugin_root, include_auto_discovered_folders=True):
+            if ch["id"].lower() == low or ch["name"].lower() == low:
+                card = ch.get("card")
+                break
+    if not isinstance(card, dict):
+        return None
+
+    data = dict(card.get("data") or {})
+    ext_orig = dict(data.get("extensions")) if isinstance(data.get("extensions"), dict) else {}
+    rp = dict(ext_orig.get("antigravity_rp")) if isinstance(ext_orig.get("antigravity_rp"), dict) else {}
+
+    short_name = clean_text(rp.get("short_name")) or clean_text(data.get("name")) or clean_text(char_id)
+    full_name = clean_text(rp.get("full_name")) or clean_text(data.get("name")) or short_name
+    display_name = full_name or short_name
+
+    description = meaningful_text(data.get("description"))
+    personality = meaningful_text(data.get("personality"))
+    scenario = meaningful_text(data.get("scenario"))
+    first_mes = meaningful_text(data.get("first_mes"))
+    mes_example = meaningful_text(data.get("mes_example"))
+    creator_notes = meaningful_text(data.get("creator_notes"))
+    system_prompt = meaningful_text(data.get("system_prompt"))
+    post_history = meaningful_text(data.get("post_history_instructions"))
+    creator = meaningful_text(data.get("creator"))
+    char_ver = meaningful_text(data.get("character_version")) or ""
+    tags = [clean_text(t) for t in (data.get("tags") or []) if clean_text(t)]
+    alt_greetings = [meaningful_text(g) for g in (data.get("alternate_greetings") or []) if meaningful_text(g)]
+
+    # Single-entry consolidated worldbook
+    wb_raw = data.get("character_book") if isinstance(data.get("character_book"), dict) else {}
+    wb_text = extract_worldbook_text(card)
+    wb_name_raw = meaningful_text(wb_raw.get("name")) or meaningful_text(ext_orig.get("world"))
+    wb_name = wb_name_raw if (wb_name_raw and wb_name_raw != "角色世界书") else f"角色世界书-{short_name}"
+    char_book = build_tavern_export_book(wb_text, name=wb_name)
+
+    talkativeness = str(ext_orig.get("talkativeness") or card.get("talkativeness") or "0.5")
+    fav = bool(ext_orig.get("fav") if "fav" in ext_orig else card.get("fav", False))
+    depth_prompt_raw = ext_orig.get("depth_prompt")
+    if isinstance(depth_prompt_raw, dict):
+        depth_prompt = {
+            "prompt": meaningful_text(depth_prompt_raw.get("prompt")),
+            "depth": int(depth_prompt_raw.get("depth", 4)) if isinstance(depth_prompt_raw.get("depth", 4), (int, float)) else 4,
+            "role": clean_text(depth_prompt_raw.get("role")) or "system",
+        }
+    else:
+        depth_prompt = {"prompt": "", "depth": 4, "role": "system"}
+
+    # Preserve non-local extensions + sanitized portable antigravity_rp metadata (zero disk paths)
+    export_ext: Dict[str, Any] = {
+        "talkativeness": talkativeness,
+        "fav": fav,
+        "world": char_book["name"] if char_book["entries"] else "",
+        "depth_prompt": depth_prompt,
+    }
+    for k, v in ext_orig.items():
+        if k in ("talkativeness", "fav", "world", "depth_prompt", "antigravity_rp"):
+            continue
+        export_ext[k] = v
+
+    portable_rp = {
+        "short_name": short_name,
+        "full_name": full_name,
+        "aliases": [clean_text(a) for a in (rp.get("aliases") or []) if clean_text(a)],
+        "subtitle": clean_text(rp.get("subtitle")),
+        "accent": clean_text(rp.get("accent")) or "#a78bfa",
+        "default_user_name": clean_text(rp.get("default_user_name")),
+    }
+    export_ext["antigravity_rp"] = portable_rp
+
+    now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    create_date = clean_text(card.get("create_date")) or now_iso
+
+    export_data: Dict[str, Any] = {
+        "name": display_name,
+        "description": description,
+        "personality": personality,
+        "scenario": scenario,
+        "first_mes": first_mes,
+        "mes_example": mes_example,
+        "creator_notes": creator_notes,
+        "system_prompt": system_prompt,
+        "post_history_instructions": post_history,
+        "tags": tags,
+        "creator": creator,
+        "character_version": char_ver,
+        "alternate_greetings": alt_greetings,
+        "extensions": export_ext,
+        "character_book": char_book,
+    }
+
+    for extra_key in ("group_only_greetings", "assets", "nickname", "source", "creation_date", "modification_date"):
+        if extra_key in data and extra_key not in export_data:
+            export_data[extra_key] = data[extra_key]
+
+    export_obj: Dict[str, Any] = {
+        "name": display_name,
+        "description": description,
+        "personality": personality,
+        "scenario": scenario,
+        "first_mes": first_mes,
+        "mes_example": mes_example,
+        "creatorcomment": creator_notes,
+        "avatar": "none",
+        "talkativeness": talkativeness,
+        "fav": fav,
+        "tags": tags,
+        "spec": "chara_card_v3",
+        "spec_version": "3.0",
+        "data": export_data,
+        "create_date": create_date,
+    }
+
+    base_name = sanitize_folder_name(short_name or display_name or char_id)
+    return f"{base_name}.json", export_obj
+
+
+# ---------------------------------------------------------------------------
+# Pure-stdlib SillyTavern PNG (chara / ccv3) chunk codec
+# ---------------------------------------------------------------------------
+
+def is_png_bytes(raw: bytes) -> bool:
+    return isinstance(raw, (bytes, bytearray)) and len(raw) >= 24 and raw[:8] == PNG_SIGNATURE
+
+
+def _iter_png_chunks(raw: bytes) -> List[Tuple[bytes, bytes]]:
+    """Parse raw PNG bytes into a list of (chunk_type_4bytes, chunk_data)."""
+    if not is_png_bytes(raw):
+        raise ValueError("文件不是有效的 PNG 图片")
+    chunks: List[Tuple[bytes, bytes]] = []
+    pos = 8
+    total = len(raw)
+    while pos + 12 <= total:
+        length, ctype = struct.unpack(">I4s", raw[pos:pos + 8])
+        end = pos + 8 + length
+        if end + 4 > total:
+            raise ValueError("PNG 数据块已截断或损坏")
+        cdata = raw[pos + 8:end]
+        chunks.append((ctype, cdata))
+        pos = end + 4
+        if ctype == b"IEND":
+            break
+    if not chunks or chunks[0][0] != b"IHDR":
+        raise ValueError("PNG 缺少 IHDR 文件头")
+    return chunks
+
+
+def _pack_png_chunk(ctype: bytes, cdata: bytes) -> bytes:
+    crc = zlib.crc32(ctype + cdata) & 0xFFFFFFFF
+    return struct.pack(">I", len(cdata)) + ctype + cdata + struct.pack(">I", crc)
+
+
+def _decode_tavern_payload_bytes(payload: bytes) -> Dict[str, Any]:
+    """Decode base64-encoded (or raw UTF-8) SillyTavern JSON payload."""
+    stripped = payload.strip()
+    if not stripped:
+        raise ValueError("空的酒馆元数据块")
+    # Try standard Base64 first (SillyTavern V2/V3 standard)
+    b64_compact = re.sub(rb"\s+", b"", stripped)
+    pad = (-len(b64_compact)) % 4
+    if pad:
+        b64_compact += b"=" * pad
+    try:
+        decoded_text = base64.b64decode(b64_compact).decode("utf-8")
+        obj = json.loads(decoded_text.lstrip("\ufeff"))
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+    # Fallback: some tools store raw UTF-8 JSON directly inside iTXt
+    try:
+        obj = json.loads(stripped.decode("utf-8").lstrip("\ufeff"))
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+    raise ValueError("无法解码 PNG 中的酒馆角色卡 JSON 数据")
+
+
+def extract_tavern_json_from_png(raw: bytes) -> Dict[str, Any]:
+    """
+    Extract SillyTavern Chara Card V3/V2 JSON from PNG tEXt / iTXt / zTXt chunks.
+    Prioritizes `ccv3` over `chara` when both are present.
+    """
+    chunks = _iter_png_chunks(raw)
+    found: Dict[str, bytes] = {}
+    for ctype, cdata in chunks:
+        if ctype == b"tEXt":
+            nul = cdata.find(b"\x00")
+            if nul <= 0:
+                continue
+            kw = cdata[:nul].decode("latin1", errors="ignore").strip().lower()
+            if kw in TAVERN_PNG_KEYWORDS:
+                found[kw] = cdata[nul + 1:]
+        elif ctype == b"zTXt":
+            nul = cdata.find(b"\x00")
+            if nul <= 0 or nul + 2 > len(cdata):
+                continue
+            kw = cdata[:nul].decode("latin1", errors="ignore").strip().lower()
+            if kw in TAVERN_PNG_KEYWORDS and cdata[nul + 1] == 0:
+                try:
+                    found[kw] = zlib.decompress(cdata[nul + 2:])
+                except Exception:
+                    continue
+        elif ctype == b"iTXt":
+            nul = cdata.find(b"\x00")
+            if nul <= 0 or nul + 3 > len(cdata):
+                continue
+            kw = cdata[:nul].decode("latin1", errors="ignore").strip().lower()
+            if kw not in TAVERN_PNG_KEYWORDS:
+                continue
+            comp_flag = cdata[nul + 1]
+            comp_method = cdata[nul + 2]
+            rest = cdata[nul + 3:]
+            # Skip language tag (NUL-terminated) and translated keyword (NUL-terminated)
+            nul_lang = rest.find(b"\x00")
+            if nul_lang < 0:
+                continue
+            rest = rest[nul_lang + 1:]
+            nul_trans = rest.find(b"\x00")
+            if nul_trans < 0:
+                continue
+            text_bytes = rest[nul_trans + 1:]
+            if comp_flag == 1:
+                if comp_method != 0:
+                    continue
+                try:
+                    text_bytes = zlib.decompress(text_bytes)
+                except Exception:
+                    continue
+            found[kw] = text_bytes
+
+    for pref in ("ccv3", "chara"):
+        if pref in found:
+            return _decode_tavern_payload_bytes(found[pref])
+    raise ValueError("该 PNG 图片不包含酒馆角色卡元数据（chara / ccv3）")
+
+
+def strip_tavern_chunks_from_png(raw: bytes) -> bytes:
+    """Return a clean PNG with any existing chara/ccv3 metadata chunks removed."""
+    chunks = _iter_png_chunks(raw)
+    out = [PNG_SIGNATURE]
+    for ctype, cdata in chunks:
+        if ctype in (b"tEXt", b"zTXt", b"iTXt"):
+            nul = cdata.find(b"\x00")
+            if nul > 0:
+                kw = cdata[:nul].decode("latin1", errors="ignore").strip().lower()
+                if kw in TAVERN_PNG_KEYWORDS:
+                    continue
+        out.append(_pack_png_chunk(ctype, cdata))
+    return b"".join(out)
+
+
+def embed_tavern_json_into_png(png_bytes: bytes, export_obj: Dict[str, Any]) -> bytes:
+    """
+    Inject SillyTavern V3/V2 Base64 JSON into both `chara` and `ccv3` tEXt chunks
+    right before IEND, stripping any stale chara/ccv3 chunks while keeping image
+    pixels (IDAT) completely untouched.
+    """
+    chunks = _iter_png_chunks(png_bytes)
+    json_bytes = json.dumps(export_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    b64_bytes = base64.b64encode(json_bytes)
+    chara_chunk = _pack_png_chunk(b"tEXt", b"chara\x00" + b64_bytes)
+    ccv3_chunk = _pack_png_chunk(b"tEXt", b"ccv3\x00" + b64_bytes)
+
+    out = [PNG_SIGNATURE]
+    inserted = False
+    for ctype, cdata in chunks:
+        if ctype in (b"tEXt", b"zTXt", b"iTXt"):
+            nul = cdata.find(b"\x00")
+            if nul > 0:
+                kw = cdata[:nul].decode("latin1", errors="ignore").strip().lower()
+                if kw in TAVERN_PNG_KEYWORDS:
+                    continue
+        if ctype == b"IEND":
+            out.append(chara_chunk)
+            out.append(ccv3_chunk)
+            inserted = True
+        out.append(_pack_png_chunk(ctype, cdata))
+
+    if not inserted:
+        out.append(chara_chunk)
+        out.append(ccv3_chunk)
+        out.append(_pack_png_chunk(b"IEND", b""))
+    return b"".join(out)
+
+
+def import_tavern_png(
+    data_dir: Path,
+    png_bytes: bytes,
+    filename: str = "card.png",
+    char_id: Optional[str] = None,
+    short_name: str = "",
+) -> Tuple[Dict[str, Any], str]:
+    """
+    Import a SillyTavern PNG character card:
+      1. Extract chara/ccv3 JSON metadata and save via import_tavern_json.
+      2. Save a clean copy of the PNG card artwork into the character's portrait
+         folder and bind it as avatar (and default_sprite if unset).
+    Returns (saved_card, saved_sprite_filename).
+    """
+    raw_obj = extract_tavern_json_from_png(png_bytes)
+    saved = import_tavern_json(
+        data_dir=data_dir,
+        raw_json=raw_obj,
+        char_id=char_id,
+        short_name=short_name,
+    )
+    rp = saved["data"]["extensions"]["antigravity_rp"]
+    cid = rp["id"]
+    sd = Path(rp["sprite_dir"])
+    primary_dir = sd if sd.is_absolute() else (data_dir / sd)
+    primary_dir.mkdir(parents=True, exist_ok=True)
+
+    stem = sanitize_folder_name(Path(filename or "card.png").stem or rp["short_name"] or "card")
+    target = primary_dir / f"{stem}.png"
+    counter = 1
+    while target.exists():
+        target = primary_dir / f"{stem}_{counter}.png"
+        counter += 1
+
+    clean_png = strip_tavern_chunks_from_png(png_bytes)
+    tmp = target.with_suffix(".png.tmp")
+    tmp.write_bytes(clean_png)
+    tmp.replace(target)
+
+    rel_ref = to_portable_sprite_ref(data_dir, str(target))
+    need_resave = False
+    if not rp.get("avatar") or not char_id:
+        rp["avatar"] = rel_ref
+        need_resave = True
+    if not rp.get("default_sprite"):
+        rp["default_sprite"] = rel_ref
+        need_resave = True
+    if need_resave:
+        saved = save_card(data_dir, saved, char_id=cid)
+    return saved, target.name
+
+
+def resolve_character_card_png_source(
+    data_dir: Path,
+    char_id: str,
+    plugin_root: Optional[Path] = None,
+) -> Optional[Path]:
+    """
+    Resolve the character's preferred cover image path (avatar -> default_sprite ->
+    first portrait) and return it ONLY if the file on disk is a genuine PNG.
+    """
+    low = clean_text(char_id).lower()
+    target_ch = None
+    for ch in list_characters(data_dir, plugin_root=plugin_root, include_auto_discovered_folders=True):
+        if ch["id"].lower() == low or ch["name"].lower() == low:
+            target_ch = ch
+            break
+    if not target_ch:
+        return None
+
+    primary: Optional[Path] = None
+    search_dirs = [Path(target_ch["folder_path"])] + [Path(d) for d in (target_ch.get("extra_dirs") or []) if d]
+    for ref in (target_ch.get("avatar"), target_ch.get("default_sprite")):
+        if ref:
+            p = resolve_sprite_path(data_dir, ref, search_dirs=search_dirs)
+            if p and p.is_file():
+                primary = p
+                break
+    if primary is None:
+        for pt in (target_ch.get("portraits") or []):
+            fp = Path(pt.get("path") or "")
+            if fp.is_file():
+                primary = fp
+                break
+
+    if primary is not None:
+        try:
+            with primary.open("rb") as f:
+                if f.read(8) == PNG_SIGNATURE:
+                    return primary
+        except Exception:
+            return None
+    return None
+
+
+def delete_character(data_dir: Path, name_or_id: str) -> bool:
+    """
+    Delete <PLUGIN_DATA>/characters/<id>.json (never deletes portrait images on disk)
+    and suppress auto-rediscovery of its retained portrait folder.
+    Also supports dismissing an auto-discovered orphan portrait folder directly
+    without accidentally matching another character's short_name/name.
+    """
+    ensure_migrated(data_dir)
+    key = clean_text(name_or_id)
+    if not key:
         return False
-    cid = card["data"]["extensions"]["antigravity_rp"]["id"]
-    fp = character_file_path(data_dir, cid)
-    if fp.is_file():
-        fp.unlink()
+
+    cdir = characters_dir(data_dir)
+    low = key.lower()
+
+    # 1. Exact ID match first (direct filename or rp["id"])
+    direct = character_file_path(data_dir, key)
+    matched_fp: Optional[Path] = None
+    matched_card: Optional[Dict[str, Any]] = None
+    used_folders: set = set()
+
+    if direct.is_file():
+        raw = _read_json(direct, None)
+        if isinstance(raw, dict):
+            matched_fp = direct
+            matched_card = normalize_card(raw, data_dir=data_dir, char_id=direct.stem, consolidate_worldbook=False)
+
+    all_cards: List[Tuple[Path, Dict[str, Any]]] = []
+    for fp in sorted(cdir.glob("*.json")):
+        raw = _read_json(fp, None)
+        if not isinstance(raw, dict):
+            continue
+        card = normalize_card(raw, data_dir=data_dir, char_id=fp.stem, consolidate_worldbook=False)
+        rp = card["data"]["extensions"]["antigravity_rp"]
+        used_folders.add(rp["folder"].lower())
+        all_cards.append((fp, card))
+        if matched_fp is None and (fp.stem.lower() == low or rp["id"].lower() == low):
+            matched_fp = fp
+            matched_card = card
+
+    if matched_fp is not None and matched_card is not None:
+        rp = matched_card["data"]["extensions"]["antigravity_rp"]
+        if matched_fp.is_file():
+            matched_fp.unlink()
+        # Only ignore the folder if no other character card still references it
+        other_uses = any(
+            c["data"]["extensions"]["antigravity_rp"]["folder"].lower() == rp["folder"].lower()
+            for f, c in all_cards
+            if f != matched_fp
+        )
+        if not other_uses:
+            _ignore_folder(data_dir, rp["folder"])
         return True
+
+    # 2. Orphan portrait folder match (dismisses auto-discovered pseudo-character safely)
+    p_root = portraits_root(data_dir)
+    if p_root.is_dir():
+        for sub in sorted(p_root.iterdir(), key=lambda p: p.name.lower()):
+            if not sub.is_dir() or sub.name.startswith("."):
+                continue
+            if sub.name.lower() == low and sub.name.lower() not in used_folders:
+                _ignore_folder(data_dir, sub.name)
+                return True
+
+    # 3. Fallback match by short_name / full_name / name (for CLI callers passing display names)
+    for fp, card in all_cards:
+        rp = card["data"]["extensions"]["antigravity_rp"]
+        candidates = {
+            rp["short_name"].lower(),
+            rp["full_name"].lower(),
+            card["data"]["name"].lower(),
+        }
+        if low in candidates:
+            if fp.is_file():
+                fp.unlink()
+            other_uses = any(
+                c["data"]["extensions"]["antigravity_rp"]["folder"].lower() == rp["folder"].lower()
+                for f, c in all_cards
+                if f != fp
+            )
+            if not other_uses:
+                _ignore_folder(data_dir, rp["folder"])
+            return True
+
     return False
 
 
@@ -875,10 +1450,11 @@ def list_characters(
         seen_folders.add(summary["folder"].lower())
 
     if include_auto_discovered_folders and p_root.is_dir():
+        ignored_folders = _load_ignored_folders(data_dir)
         for sub in sorted(p_root.iterdir(), key=lambda p: p.name.lower()):
             if not sub.is_dir() or sub.name.startswith("."):
                 continue
-            if sub.name.lower() in seen_folders or sub.name.lower() in seen_ids:
+            if sub.name.lower() in seen_folders or sub.name.lower() in seen_ids or sub.name.lower() in ignored_folders:
                 continue
             seen_folders.add(sub.name.lower())
             pseudo = normalize_card(

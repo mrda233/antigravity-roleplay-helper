@@ -295,8 +295,14 @@ def build_compact_brief(
             u_no += 1
             prev_had_image = has_img
             # Skip dumping giant XML startup pack / Turn-1 card verbatim inside timeline
-            if idx == 0 and len(content) > 800 and ('<worldbook>' in content or '# 角色名称' in content):
-                preview = content[:180].replace('\n', ' ')
+            has_xml_pack = any(
+                tag in content
+                for tag in ('<worldbook', '<character_card', '<chat_lorebook', '<character_lorebook')
+            )
+            if idx == 0 and (has_xml_pack or (len(content) > 800 and '# 角色名称' in content)):
+                preview = re.sub(r'<worldbook\b[^>]*>.*?</worldbook>', '[世界书已剥离]', content, flags=re.DOTALL | re.I)
+                preview = re.sub(r'<character_card\b[^>]*>.*?</character_card>', '[角色卡已剥离]', preview, flags=re.DOTALL | re.I)
+                preview = re.sub(r'\s+', ' ', preview).strip()[:180]
                 img_tag = ' [含插图]' if has_img else ''
                 lines.append(f"[U{u_no}]{img_tag} (首轮长设定启动，开头：{preview}...)")
             else:

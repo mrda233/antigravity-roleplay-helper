@@ -45,6 +45,7 @@ from analyzer import (  # noqa: E402
 import binding_store  # noqa: E402
 import character_store  # noqa: E402
 import detector  # noqa: E402
+import lorebook_store  # noqa: E402
 import xml_builder  # noqa: E402
 
 
@@ -103,6 +104,8 @@ def _resolve_turn1_assets(conv_data, args, data_dir=None):
         'ignored_files': [],
         'unclassified_files': [],
         'inherited_xml': {},
+        'inherited_chat_lorebooks': [],
+        'chat_lorebook_ids': [],
         'chaotic_turn1_text': '',
         'character_id': None,
         'bound_card_has_content': False,
@@ -151,16 +154,28 @@ def _resolve_turn1_assets(conv_data, args, data_dir=None):
         cleaned_prev = {}
         for k, v in prev_xml.items():
             cleaned_prev[k] = strip_embedded_guardrails(k, v)
+        if cleaned_prev.get('worldbook'):
+            char_wb_only, embedded_chat_lbs = xml_builder.split_worldbook_content(cleaned_prev['worldbook'])
+            cleaned_prev['worldbook'] = char_wb_only
+            if embedded_chat_lbs:
+                assets['inherited_chat_lorebooks'] = embedded_chat_lbs
         assets['inherited_xml'] = cleaned_prev
 
-    # 2.5 Resolve character_id (CLI override > conversation_bindings.json > XML character_id attr)
+    # 2.5 Resolve character_id & bound chat_lorebook_ids
     resolved_char_id = (getattr(args, 'character_id', None) or '').strip() or None
-    if not resolved_char_id and data_dir is not None and conv_data.get('mode') == 'native':
-        binding = binding_store.get_binding(data_dir, conv_data.get('source_id'))
-        if binding and binding.get('character_id'):
-            resolved_char_id = str(binding['character_id']).strip()
+    bound_record = None
+    if data_dir is not None and conv_data.get('mode') == 'native':
+        bound_record = binding_store.get_binding(data_dir, conv_data.get('source_id'))
+    if not resolved_char_id and bound_record and bound_record.get('character_id'):
+        resolved_char_id = str(bound_record['character_id']).strip()
     if not resolved_char_id:
         resolved_char_id = extract_character_id_attr(prev_pack_raw) or extract_character_id_attr(first_user_text)
+
+    explicit_chat_lbs = [str(x).strip() for x in (getattr(args, 'chat_lorebook', None) or []) if str(x).strip()]
+    if explicit_chat_lbs:
+        assets['chat_lorebook_ids'] = explicit_chat_lbs
+    elif bound_record and bound_record.get('chat_lorebook_ids'):
+        assets['chat_lorebook_ids'] = list(bound_record['chat_lorebook_ids'])
 
     assets['character_id'] = resolved_char_id
     if resolved_char_id and data_dir is not None:
@@ -284,8 +299,11 @@ def cmd_prepare(args):
             'needs_chaotic_turn1_strip': bool(assets['chaotic_turn1_text']),
             'character_id': assets.get('character_id'),
             'bound_card_has_content': bool(assets.get('bound_card_has_content')),
+            'chat_lorebook_ids': list(assets.get('chat_lorebook_ids') or []),
+            'inherited_chat_lorebook_count': len(assets.get('inherited_chat_lorebooks') or []),
         },
         'inherited_xml': assets['inherited_xml'],
+        'inherited_chat_lorebooks': assets.get('inherited_chat_lorebooks') or [],
         'files': {
             'brief': brief_path,
             'recent_dialogue': recent_path,
@@ -307,6 +325,9 @@ def cmd_prepare(args):
         f"POV={stats['pov']}, fmt={stats['narration_format']}"
     )
     print(f"Worldbooks  : {assets['worldbook_files'] or ('<bound V2 card>' if assets.get('character_id') else ('<inherited from prev XML>' if assets['inherited_xml'].get('worldbook') else 'None'))}")
+    if assets.get('chat_lorebook_ids') or assets.get('inherited_chat_lorebooks'):
+        clb_desc = assets['chat_lorebook_ids'] if assets.get('chat_lorebook_ids') else [x.get('title') for x in assets['inherited_chat_lorebooks']]
+        print(f"Chat Lore   : {clb_desc}")
     print(f"Char Card   : {assets['card_file'] or ('<bound V2 card: ' + assets['character_id'] + '>' if assets.get('bound_card_has_content') else ('<inherited from prev XML>' if assets['inherited_xml'].get('character_card') else ('<needs chaotic Turn-1 strip>' if assets['chaotic_turn1_text'] else 'None')))}")
     if assets.get('character_id'):
         print(f"Character ID: {assets['character_id']}")
@@ -366,9 +387,11 @@ def cmd_assemble(args):
         if bound_card:
             bound_static = xml_builder.extract_static_bodies_from_card(bound_card)
 
-    # Worldbook resolution (CLI override > manifest files > bound V2 card > inherited XML)
+    # Worldbook resolution (CLI override > manifest files > bound V2 card > inherited XML char lorebook)
     explicit_wbs = [os.path.abspath(p) for p in (args.worldbook or []) if p]
     manifest_wbs = manifest['assets'].get('worldbook_files') or []
+    inherited_wb_raw = inherited.get('worldbook', '')
+    inherited_char_wb, inherited_inline_chat_lbs = xml_builder.split_worldbook_content(inherited_wb_raw)
     if explicit_wbs:
         wb_body = "\n\n".join(read_text_auto(p).strip() for p in explicit_wbs if read_text_auto(p).strip())
     elif manifest_wbs:
@@ -376,9 +399,33 @@ def cmd_assemble(args):
     elif bound_static.get('worldbook_body'):
         wb_body = bound_static['worldbook_body']
     else:
-        wb_body = inherited.get('worldbook', '')
+        wb_body = inherited_char_wb
 
     wb_note = (summary.get('worldbook_note') or '').strip()
+
+    # Chat Lorebook resolution:
+    #   1. Explicit CLI --chat-lorebook IDs
+    #   2. Live conversation binding chat_lorebook_ids (or manifest chat_lorebook_ids)
+    #   3. Fallback to lossless Turn-1 embedded <chat_lorebook> blocks when unbound
+    explicit_chat_lb_ids = [str(x).strip() for x in (getattr(args, 'chat_lorebook', None) or []) if str(x).strip()]
+    bound_chat_lb_ids = []
+    if manifest.get('mode') == 'native' and manifest.get('source_id'):
+        live_binding = binding_store.get_binding(data_dir, manifest.get('source_id'))
+        if live_binding and live_binding.get('chat_lorebook_ids'):
+            bound_chat_lb_ids = list(live_binding['chat_lorebook_ids'])
+    manifest_chat_lb_ids = list((manifest.get('assets') or {}).get('chat_lorebook_ids') or [])
+    inherited_chat_lbs = list(manifest.get('inherited_chat_lorebooks') or []) or inherited_inline_chat_lbs
+
+    if explicit_chat_lb_ids:
+        chat_lorebooks = lorebook_store.resolve_lorebooks(data_dir, explicit_chat_lb_ids)
+    elif bound_chat_lb_ids:
+        chat_lorebooks = lorebook_store.resolve_lorebooks(data_dir, bound_chat_lb_ids)
+    elif manifest_chat_lb_ids:
+        chat_lorebooks = lorebook_store.resolve_lorebooks(data_dir, manifest_chat_lb_ids)
+    elif inherited_chat_lbs:
+        chat_lorebooks = inherited_chat_lbs
+    else:
+        chat_lorebooks = []
 
     # User persona resolution
     up_file = os.path.abspath(args.user_persona) if args.user_persona else manifest['assets'].get('user_persona_file')
@@ -416,6 +463,7 @@ def cmd_assemble(args):
         recent_dialogue=recent_dialogue,
         character_id=character_id,
         template_path=TEMPLATE_PATH,
+        chat_lorebooks=chat_lorebooks,
     )
 
     out_dir = os.path.abspath(args.out) if args.out else DEFAULT_OUT_DIR
@@ -456,6 +504,7 @@ def build_parser():
 
     # Asset overrides (shared by prepare & assemble)
     parser.add_argument('--worldbook', action='append', help='Explicit worldbook .txt/.md path (repeatable).')
+    parser.add_argument('--chat-lorebook', action='append', help='Explicit chat lorebook ID in PLUGIN_DATA (repeatable).')
     parser.add_argument('--card', type=str, help='Explicit character card .txt/.md path.')
     parser.add_argument('--user-persona', type=str, help='Explicit user persona .txt/.md path.')
     parser.add_argument('--prev-pack', type=str, help='Explicit previous startup pack .txt for rolling memory.')

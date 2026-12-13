@@ -439,6 +439,7 @@ def build_binding_view(
         "default_sprite_filename": default_filename,
         "effective_sprite_filename": effective_filename,
         "sprite_source": sprite_source,
+        "chat_lorebook_ids": list(rec.get("chat_lorebook_ids") or []),
         "bound_at": rec.get("bound_at", 0),
         "updated_at": rec.get("updated_at", 0),
     }
@@ -494,6 +495,7 @@ def resolve_conversation_session(
         )
         # Auto-bind when Turn 1 carries an embedded character_id attribute
         embedded_char_id = xml_builder.extract_character_id(turn1) if turn1 else None
+        embedded_lb_ids = xml_builder.extract_chat_lorebook_ids(turn1) if turn1 else []
         matched_embedded = _find_character_in_list(characters, embedded_char_id) if embedded_char_id else None
 
         if matched_embedded is not None and conv_norm:
@@ -502,6 +504,8 @@ def resolve_conversation_session(
                 conversation_id=conv_norm,
                 character_id=matched_embedded["id"],
                 preserve_override=True,
+                chat_lorebook_ids=embedded_lb_ids if embedded_lb_ids else None,
+                preserve_lorebooks=True,
             )
             binding_view = build_binding_view(data_dir, conv_norm, characters)
             result = {

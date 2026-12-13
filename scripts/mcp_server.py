@@ -26,6 +26,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import binding_store  # noqa: E402
 import character_store  # noqa: E402
 import detector  # noqa: E402
+import lorebook_store  # noqa: E402
 import xml_builder  # noqa: E402
 
 APP_URI = "ui://roleplay-helper/portrait.html"
@@ -175,10 +176,12 @@ class PortraitServer:
             active.setdefault("override_sprite_filename", None)
 
         prefs = detector.load_prefs(self.data_dir, conversation_id=conv_id)
+        chat_lorebooks = lorebook_store.list_lorebooks(self.data_dir)
         return {
             "active_session": active,
             "binding": binding_view,
             "characters": characters,
+            "chat_lorebooks": chat_lorebooks,
             "prefs": prefs,
             "portraits_root": str(self.data_dir / "portraits"),
         }
@@ -660,18 +663,360 @@ class PortraitServer:
         tab_session = self._resolve_session_from_context(meta=meta) if conv_id else None
         state = self._build_state(session_override=tab_session)
         return {
-            "content": [{"type": "text", "text": f"已导入角色卡：{summary['full_name']}"}],
+            "content": [{"type": "text", "text": f"已导入角色卡：{summary['name']}"}],
             "structuredContent": {
                 "character": summary,
                 "state": state,
             },
         }
 
+    def tool_import_character_png(self, args: Dict[str, Any], meta: Any = None) -> Dict[str, Any]:
+        payload = args or {}
+        data_url = str(payload.get("png_data_url") or payload.get("dataUrl") or "").strip()
+        raw_b64 = str(payload.get("png_base64") or "").strip()
+        if data_url and "," in data_url:
+            raw_b64 = data_url.split(",", 1)[1].strip()
+        if not raw_b64:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": "请提供有效的 PNG 角色卡文件"}],
+            }
+        try:
+            png_bytes = base64.b64decode(raw_b64)
+        except Exception as e:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": f"PNG 数据解码失败：{e}"}],
+            }
+
+        target_id = str(payload.get("character_id") or "").strip() or None
+        short_name = str(payload.get("short_name") or "").strip()
+        filename = str(payload.get("filename") or "card.png").strip() or "card.png"
+        try:
+            imported_card, saved_sprite = character_store.import_tavern_png(
+                data_dir=self.data_dir,
+                png_bytes=png_bytes,
+                filename=filename,
+                char_id=target_id,
+                short_name=short_name,
+            )
+        except Exception as e:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": str(e)}],
+            }
+
+        summary = character_store.build_ui_character_summary(
+            imported_card, data_dir=self.data_dir, plugin_root=self.plugin_root
+        )
+        conv_id = self._extract_conv_id(meta) or self._extract_conv_id(payload.get("conversation_id"))
+        tab_session = self._resolve_session_from_context(meta=meta) if conv_id else None
+        state = self._build_state(session_override=tab_session)
+        return {
+            "content": [{"type": "text", "text": f"已导入 PNG 角色卡：{summary['name']}"}],
+            "structuredContent": {
+                "character": summary,
+                "saved_sprite": saved_sprite,
+                "state": state,
+            },
+        }
+
+    def tool_export_character_json(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        payload = args or {}
+        char_id = str(payload.get("character_id") or "").strip()
+        if not char_id:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": "缺少 character_id"}],
+            }
+
+        fmt = str(payload.get("format") or "json").strip().lower()
+        if fmt not in ("json", "png"):
+            fmt = "json"
+
+        exported = character_store.export_tavern_json(
+            data_dir=self.data_dir,
+            char_id=char_id,
+            plugin_root=self.plugin_root,
+        )
+        if not exported:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": f"未找到角色卡：{char_id}"}],
+            }
+
+        suggested_name, export_obj = exported
+        downloads_dir = Path.home() / "Downloads"
+        if downloads_dir.is_dir():
+            out_dir = downloads_dir
+        else:
+            out_dir = self.data_dir / "exports"
+            out_dir.mkdir(parents=True, exist_ok=True)
+
+        stem = Path(suggested_name).stem
+
+        if fmt == "png":
+            cover_data_url = str(payload.get("cover_png_data_url") or "").strip()
+            png_bytes: Optional[bytes] = None
+            if cover_data_url:
+                b64_part = cover_data_url.split(",", 1)[1] if "," in cover_data_url else cover_data_url
+                try:
+                    png_bytes = base64.b64decode(b64_part)
+                except Exception as e:
+                    return {
+                        "isError": True,
+                        "content": [{"type": "text", "text": f"封面 PNG 解码失败：{e}"}],
+                    }
+            else:
+                src_png = character_store.resolve_character_card_png_source(
+                    data_dir=self.data_dir,
+                    char_id=char_id,
+                    plugin_root=self.plugin_root,
+                )
+                if src_png is not None:
+                    png_bytes = src_png.read_bytes()
+
+            if not png_bytes or not character_store.is_png_bytes(png_bytes):
+                return {
+                    "content": [{"type": "text", "text": "需要封面 PNG 数据"}],
+                    "structuredContent": {
+                        "exported": False,
+                        "need_cover_png": True,
+                        "character_id": char_id,
+                    },
+                }
+
+            try:
+                out_bytes = character_store.embed_tavern_json_into_png(png_bytes, export_obj)
+            except Exception as e:
+                return {
+                    "isError": True,
+                    "content": [{"type": "text", "text": f"生成 PNG 角色卡失败：{e}"}],
+                }
+
+            target = out_dir / f"{stem}.png"
+            counter = 1
+            while target.exists():
+                target = out_dir / f"{stem} ({counter}).png"
+                counter += 1
+
+            tmp = target.with_suffix(".png.tmp")
+            tmp.write_bytes(out_bytes)
+            tmp.replace(target)
+        else:
+            suffix = Path(suggested_name).suffix or ".json"
+            target = out_dir / f"{stem}{suffix}"
+            counter = 1
+            while target.exists():
+                target = out_dir / f"{stem} ({counter}){suffix}"
+                counter += 1
+
+            json_text = json.dumps(export_obj, ensure_ascii=False, indent=4)
+            tmp = target.with_suffix(target.suffix + ".tmp")
+            tmp.write_text(json_text, encoding="utf-8")
+            tmp.replace(target)
+
+        reveal = payload.get("reveal_in_folder", True) is not False
+        revealed = False
+        if reveal:
+            try:
+                if os.name == "nt":
+                    subprocess.Popen(["explorer", f"/select,{target}"])
+                    revealed = True
+                elif sys.platform == "darwin":
+                    subprocess.Popen(["open", "-R", str(target)])
+                    revealed = True
+                else:
+                    subprocess.Popen(["xdg-open", str(target.parent)])
+                    revealed = True
+            except Exception:
+                revealed = False
+
+        return {
+            "content": [{"type": "text", "text": f"已导出角色卡：{target}"}],
+            "structuredContent": {
+                "exported": True,
+                "format": fmt,
+                "character_id": char_id,
+                "filename": target.name,
+                "saved_path": str(target),
+                "revealed": revealed,
+            },
+        }
+
+    def tool_list_chat_lorebooks(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """Internal app tool: return lightweight metadata list only (never includes `content`)."""
+        items = lorebook_store.list_lorebooks(self.data_dir)
+        return {
+            "content": [{"type": "text", "text": f"共 {len(items)} 本聊天世界书"}],
+            "structuredContent": {
+                "lorebooks": items,
+            },
+        }
+
+    def tool_get_chat_lorebook(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """Internal app tool: lazy-load a single chat lorebook including `content`."""
+        payload = args or {}
+        lid = str(payload.get("id") or payload.get("lorebook_id") or "").strip()
+        if not lid:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": "缺少世界书 ID"}],
+            }
+        item = lorebook_store.get_lorebook(self.data_dir, lid)
+        if not item:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": f"未找到聊天世界书：{lid}"}],
+            }
+        return {
+            "content": [{"type": "text", "text": f"已加载聊天世界书：{item['title']}"}],
+            "structuredContent": {
+                "lorebook": item,
+            },
+        }
+
+    def tool_save_chat_lorebook(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """Internal app tool: create or update a chat lorebook atomically."""
+        payload = args or {}
+        title = str(payload.get("title") or "").strip()
+        if not title:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": "世界书标题不能为空"}],
+            }
+        lid = str(payload.get("id") or payload.get("lorebook_id") or "").strip() or None
+        content = str(payload.get("content") or "")
+        tags = payload.get("tags")
+        try:
+            saved = lorebook_store.save_lorebook(
+                data_dir=self.data_dir,
+                title=title,
+                content=content,
+                tags=tags,
+                lorebook_id=lid,
+            )
+        except Exception as e:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": str(e)}],
+            }
+        items = lorebook_store.list_lorebooks(self.data_dir)
+        return {
+            "content": [{"type": "text", "text": f"已保存聊天世界书：{saved['title']}"}],
+            "structuredContent": {
+                "lorebook": saved,
+                "lorebooks": items,
+            },
+        }
+
+    def tool_delete_chat_lorebook(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """Internal app tool: delete a chat lorebook file (bound conversations skip missing IDs safely)."""
+        payload = args or {}
+        lid = str(payload.get("id") or payload.get("lorebook_id") or "").strip()
+        if not lid:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": "缺少世界书 ID"}],
+            }
+        deleted = lorebook_store.delete_lorebook(self.data_dir, lid)
+        items = lorebook_store.list_lorebooks(self.data_dir)
+        return {
+            "content": [{"type": "text", "text": "已删除聊天世界书" if deleted else "未找到对应聊天世界书"}],
+            "structuredContent": {
+                "deleted": deleted,
+                "id": lid,
+                "lorebooks": items,
+            },
+        }
+
+    def tool_import_chat_lorebook_json(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """Internal app tool: import a standalone SillyTavern World Info / Lorebook JSON."""
+        payload = args or {}
+        raw_obj = payload.get("lorebook_json")
+        if raw_obj is None:
+            json_text = str(payload.get("json_text") or "").strip()
+            if not json_text:
+                return {
+                    "isError": True,
+                    "content": [{"type": "text", "text": "请提供有效的世界书 JSON 内容"}],
+                }
+            try:
+                raw_obj = json.loads(json_text.lstrip("\ufeff"))
+            except Exception as e:
+                return {
+                    "isError": True,
+                    "content": [{"type": "text", "text": f"JSON 解析失败：{e}"}],
+                }
+        filename = str(payload.get("filename") or "").strip()
+        title_override = str(payload.get("title") or "").strip()
+        target_id = str(payload.get("id") or payload.get("lorebook_id") or "").strip() or None
+        try:
+            saved = lorebook_store.import_tavern_lorebook_json(
+                data_dir=self.data_dir,
+                raw_obj=raw_obj,
+                filename=filename,
+                title_override=title_override,
+                lorebook_id=target_id,
+            )
+        except Exception as e:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": str(e)}],
+            }
+        items = lorebook_store.list_lorebooks(self.data_dir)
+        entry_count = saved.get("imported_entry_count", 1)
+        return {
+            "content": [{"type": "text", "text": f"已导入聊天世界书：{saved['title']}（合并 {entry_count} 条）"}],
+            "structuredContent": {
+                "lorebook": saved,
+                "entry_count": entry_count,
+                "lorebooks": items,
+            },
+        }
+
+    def tool_set_conversation_lorebooks(self, args: Dict[str, Any], meta: Any = None) -> Dict[str, Any]:
+        """Internal app tool: update chat_lorebook_ids on a single conversation binding."""
+        payload = args or {}
+        conv_id = (
+            self._extract_conv_id(payload.get("conversation_id"))
+            or self._extract_conv_id(meta)
+            or self._extract_conv_id(payload.get("hostContext"))
+        )
+        if not conv_id:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": "缺少 conversation_id"}],
+            }
+        raw_ids = payload.get("chat_lorebook_ids")
+        lb_ids = [str(x).strip() for x in (raw_ids or []) if str(x).strip()] if isinstance(raw_ids, list) else []
+        char_id = str(payload.get("character_id") or "").strip() or None
+        rec = binding_store.set_chat_lorebooks(
+            data_dir=self.data_dir,
+            conversation_id=conv_id,
+            chat_lorebook_ids=lb_ids,
+            character_id=char_id,
+        )
+        if not rec:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": "当前对话尚未绑定角色"}],
+            }
+        tab_session = self._resolve_session_from_context(meta=meta, host_context=payload.get("hostContext"))
+        state = self._build_state(session_override=tab_session)
+        return {
+            "content": [{"type": "text", "text": "已更新本对话聊天世界书绑定"}],
+            "structuredContent": {
+                "binding": rec,
+                "state": state,
+            },
+        }
+
     def tool_build_volume1_pack(self, args: Dict[str, Any], meta: Any = None) -> Dict[str, Any]:
         """
-        Assemble a Volume-1 6-layer XML startup pack for the chosen character &
-        greeting, copy it to the OS clipboard (never auto-sending!), and return
-        metadata so the UI can enter temporary preview state without persisting a binding.
+        Assemble a Volume-1 6-layer XML startup pack for the chosen character,
+        optional chat lorebooks, and greeting, copy it to the OS clipboard
+        (never auto-sending!), and optionally sync chat_lorebook_ids to binding.
         """
         payload = args or {}
         char_id = str(payload.get("character_id") or "").strip()
@@ -694,12 +1039,43 @@ class PortraitServer:
         user_name = str(payload.get("user_name") or "").strip() or None
         include_mes_example = payload.get("include_mes_example", True) is not False
 
+        raw_lb_ids = payload.get("chat_lorebook_ids")
+        lb_ids = [str(x).strip() for x in (raw_lb_ids or []) if str(x).strip()] if isinstance(raw_lb_ids, list) else []
+        chat_lorebooks = lorebook_store.resolve_lorebooks(self.data_dir, lb_ids)
+        effective_lb_ids = [lb["id"] for lb in chat_lorebooks]
+
         xml_text = xml_builder.build_volume1_pack(
             card=card,
             greeting=greeting,
             user_name=user_name,
             include_mes_example=include_mes_example,
+            chat_lorebooks=chat_lorebooks,
         )
+
+        # Sync chat_lorebook_ids binding if conversation is already bound or explicit bind requested
+        conv_id = (
+            self._extract_conv_id(payload.get("conversation_id"))
+            or self._extract_conv_id(meta)
+            or self._extract_conv_id(payload.get("hostContext"))
+        )
+        bound_lorebooks = False
+        if conv_id:
+            existing_binding = binding_store.get_binding(self.data_dir, conv_id)
+            if payload.get("bind_lorebooks") is True:
+                binding_store.set_chat_lorebooks(
+                    data_dir=self.data_dir,
+                    conversation_id=conv_id,
+                    chat_lorebook_ids=effective_lb_ids,
+                    character_id=card["data"]["extensions"]["antigravity_rp"]["id"],
+                )
+                bound_lorebooks = True
+            elif existing_binding is not None:
+                binding_store.set_chat_lorebooks(
+                    data_dir=self.data_dir,
+                    conversation_id=conv_id,
+                    chat_lorebook_ids=effective_lb_ids,
+                )
+                bound_lorebooks = True
 
         copy_to_clipboard = payload.get("copy_to_clipboard", True) is not False
         copied = False
@@ -721,6 +1097,8 @@ class PortraitServer:
                 "character_id": summary["id"],
                 "character_name": summary["name"],
                 "default_sprite_filename": summary["default_sprite_filename"],
+                "chat_lorebook_ids": effective_lb_ids,
+                "bound_lorebooks": bound_lorebooks,
                 "char_count": len(xml_text),
                 "est_tokens": est_tokens,
             },
@@ -963,17 +1341,133 @@ class PortraitServer:
                         "_meta": {"ui": {"visibility": ["app"]}},
                     },
                     {
+                        "name": "import_character_png",
+                        "title": "Import SillyTavern PNG Card",
+                        "description": "Internal app tool: import a SillyTavern V2/V3 PNG character card (reading chara/ccv3 tEXt chunks and saving card artwork).",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "png_data_url": {"type": "string"},
+                                "filename": {"type": "string"},
+                                "character_id": {"type": "string"},
+                                "short_name": {"type": "string"},
+                                "conversation_id": {"type": "string"},
+                            },
+                        },
+                        "_meta": {"ui": {"visibility": ["app"]}},
+                    },
+                    {
+                        "name": "export_character_json",
+                        "title": "Export SillyTavern JSON/PNG Card",
+                        "description": "Internal app tool: export a character card as a SillyTavern V3 JSON or PNG file (with single-entry consolidated worldbook).",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "character_id": {"type": "string"},
+                                "format": {"type": "string", "enum": ["json", "png"]},
+                                "cover_png_data_url": {"type": "string"},
+                                "reveal_in_folder": {"type": "boolean"},
+                            },
+                            "required": ["character_id"],
+                        },
+                        "_meta": {"ui": {"visibility": ["app"]}},
+                    },
+                    {
+                        "name": "list_chat_lorebooks",
+                        "title": "List Chat Lorebooks",
+                        "description": "Internal app tool: list lightweight chat lorebook metadata summaries (omitting content).",
+                        "inputSchema": {"type": "object", "properties": {}},
+                        "_meta": {"ui": {"visibility": ["app"]}},
+                    },
+                    {
+                        "name": "get_chat_lorebook",
+                        "title": "Get Chat Lorebook",
+                        "description": "Internal app tool: lazy-load full content of a single chat lorebook by ID.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "lorebook_id": {"type": "string"},
+                            },
+                        },
+                        "_meta": {"ui": {"visibility": ["app"]}},
+                    },
+                    {
+                        "name": "save_chat_lorebook",
+                        "title": "Save Chat Lorebook",
+                        "description": "Internal app tool: create or update an independent chat lorebook JSON file.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "lorebook_id": {"type": "string"},
+                                "title": {"type": "string"},
+                                "tags": {"type": "array", "items": {"type": "string"}},
+                                "content": {"type": "string"},
+                            },
+                            "required": ["title"],
+                        },
+                        "_meta": {"ui": {"visibility": ["app"]}},
+                    },
+                    {
+                        "name": "delete_chat_lorebook",
+                        "title": "Delete Chat Lorebook",
+                        "description": "Internal app tool: delete an independent chat lorebook JSON file.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "lorebook_id": {"type": "string"},
+                            },
+                        },
+                        "_meta": {"ui": {"visibility": ["app"]}},
+                    },
+                    {
+                        "name": "import_chat_lorebook_json",
+                        "title": "Import SillyTavern Lorebook JSON",
+                        "description": "Internal app tool: import a standalone SillyTavern World Info / Lorebook JSON into Chat Lorebooks.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "json_text": {"type": "string"},
+                                "filename": {"type": "string"},
+                                "title": {"type": "string"},
+                                "id": {"type": "string"},
+                            },
+                        },
+                        "_meta": {"ui": {"visibility": ["app"]}},
+                    },
+                    {
+                        "name": "set_conversation_lorebooks",
+                        "title": "Set Conversation Chat Lorebooks",
+                        "description": "Internal app tool: update chat_lorebook_ids on a single conversation binding.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "conversation_id": {"type": "string"},
+                                "character_id": {"type": "string"},
+                                "chat_lorebook_ids": {"type": "array", "items": {"type": "string"}},
+                                "hostContext": {"type": "object"},
+                            },
+                        },
+                        "_meta": {"ui": {"visibility": ["app"]}},
+                    },
+                    {
                         "name": "build_volume1_pack",
                         "title": "Build Volume-1 XML Startup Pack",
-                        "description": "Internal app tool: assemble Volume-1 6-layer XML from a Chara Card V2 and copy to clipboard without auto-sending.",
+                        "description": "Internal app tool: assemble Volume-1 6-layer XML from a Chara Card V2 and optional chat lorebooks, copying to clipboard without auto-sending.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {
                                 "character_id": {"type": "string"},
                                 "greeting": {"type": "string"},
                                 "user_name": {"type": "string"},
+                                "chat_lorebook_ids": {"type": "array", "items": {"type": "string"}},
+                                "conversation_id": {"type": "string"},
+                                "bind_lorebooks": {"type": "boolean"},
                                 "include_mes_example": {"type": "boolean"},
                                 "copy_to_clipboard": {"type": "boolean"},
+                                "hostContext": {"type": "object"},
                             },
                             "required": ["character_id"],
                         },
@@ -1010,6 +1504,14 @@ class PortraitServer:
                 "save_character_card": lambda a: self.tool_save_character_card(a, meta=meta),
                 "delete_character_card": lambda a: self.tool_delete_character_card(a, meta=meta),
                 "import_character_json": lambda a: self.tool_import_character_json(a, meta=meta),
+                "import_character_png": lambda a: self.tool_import_character_png(a, meta=meta),
+                "export_character_json": self.tool_export_character_json,
+                "list_chat_lorebooks": self.tool_list_chat_lorebooks,
+                "get_chat_lorebook": self.tool_get_chat_lorebook,
+                "save_chat_lorebook": self.tool_save_chat_lorebook,
+                "delete_chat_lorebook": self.tool_delete_chat_lorebook,
+                "import_chat_lorebook_json": self.tool_import_chat_lorebook_json,
+                "set_conversation_lorebooks": lambda a: self.tool_set_conversation_lorebooks(a, meta=meta),
                 "build_volume1_pack": lambda a: self.tool_build_volume1_pack(a, meta=meta),
                 "open_portraits_folder": self.tool_open_portraits_folder,
             }

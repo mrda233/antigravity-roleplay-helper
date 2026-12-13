@@ -18,7 +18,7 @@ Design invariants:
 
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import character_store
 
@@ -30,6 +30,16 @@ CHAR_ID_ATTR_RE = re.compile(
     r"<(?:character_card|roleplay_session|worldbook)\b[^>]*\bcharacter_id\s*=\s*[\"']([^\"']+)[\"']",
     re.I,
 )
+CHAT_LOREBOOK_BLOCK_RE = re.compile(
+    r"<chat_lorebook\b([^>]*)>(.*?)</chat_lorebook>",
+    re.I | re.DOTALL,
+)
+CHAR_LOREBOOK_BLOCK_RE = re.compile(
+    r"<character_lorebook\b[^>]*>(.*?)</character_lorebook>",
+    re.I | re.DOTALL,
+)
+XML_ATTR_RE = re.compile(r'([a-zA-Z_][\w-]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')')
+CHAT_LOREBOOK_COMMENT_RE = re.compile(r"^\s*<!--.*?-->\s*", re.DOTALL)
 
 
 def escape_xml_attr(value: str) -> str:
@@ -42,6 +52,25 @@ def escape_xml_attr(value: str) -> str:
     )
 
 
+def unescape_xml_attr(value: str) -> str:
+    return (
+        str(value or "")
+        .replace("&quot;", '"')
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
+    )
+
+
+def _parse_xml_attrs(attr_text: str) -> Dict[str, str]:
+    attrs: Dict[str, str] = {}
+    for m in XML_ATTR_RE.finditer(attr_text or ""):
+        key = m.group(1).lower()
+        val = m.group(2) if m.group(2) is not None else (m.group(3) or "")
+        attrs[key] = unescape_xml_attr(val).strip()
+    return attrs
+
+
 def extract_character_id(text: str) -> Optional[str]:
     """Extract character_id attribute from a startup pack XML prompt, if present."""
     if not text:
@@ -51,6 +80,105 @@ def extract_character_id(text: str) -> Optional[str]:
         return None
     cid = m.group(1).strip()
     return cid or None
+
+
+def extract_chat_lorebooks(text: str) -> List[Dict[str, str]]:
+    """Extract all <chat_lorebook ...>...</chat_lorebook> blocks in order."""
+    if not text:
+        return []
+    out: List[Dict[str, str]] = []
+    for m in CHAT_LOREBOOK_BLOCK_RE.finditer(text):
+        attrs = _parse_xml_attrs(m.group(1))
+        body = CHAT_LOREBOOK_COMMENT_RE.sub("", m.group(2) or "").strip()
+        body = character_store.clean_text(body)
+        if not body:
+            continue
+        out.append({
+            "id": attrs.get("id", ""),
+            "title": attrs.get("title", "") or attrs.get("id", "") or "本局世界书",
+            "content": body,
+        })
+    return out
+
+
+def extract_chat_lorebook_ids(text: str) -> List[str]:
+    """Extract ordered, deduplicated chat_lorebook id attributes from XML text."""
+    ids: List[str] = []
+    seen = set()
+    for lb in extract_chat_lorebooks(text):
+        lid = (lb.get("id") or "").strip()
+        if lid and lid.lower() not in seen:
+            seen.add(lid.lower())
+            ids.append(lid)
+    return ids
+
+
+def split_worldbook_content(worldbook_body: str) -> Tuple[str, List[Dict[str, str]]]:
+    """
+    Split a stripped <worldbook> inner text into:
+      (character_lorebook_body, chat_lorebooks_list)
+    Fully backward compatible with flat (non-nested) legacy <worldbook> blocks.
+    """
+    raw = character_store.clean_text(worldbook_body)
+    if not raw:
+        return "", []
+    chat_lbs = extract_chat_lorebooks(raw)
+    char_m = CHAR_LOREBOOK_BLOCK_RE.search(raw)
+    if char_m:
+        char_body = CHAT_LOREBOOK_COMMENT_RE.sub("", char_m.group(1) or "").strip()
+        return character_store.clean_text(char_body), chat_lbs
+    if chat_lbs:
+        rem = CHAT_LOREBOOK_BLOCK_RE.sub("", raw)
+        rem = CHAT_LOREBOOK_COMMENT_RE.sub("", rem).strip()
+        return character_store.clean_text(rem), chat_lbs
+    return raw, []
+
+
+def format_worldbook_body(
+    worldbook_body: str = "",
+    chat_lorebooks: Optional[List[Dict[str, Any]]] = None,
+) -> str:
+    """
+    Build the inner content of <worldbook>:
+      - Empty state (no chat lorebooks): returns plain character worldbook text
+        (100% backward compatible, zero empty <chat_lorebook> tags).
+      - With 1+ chat lorebooks: nests <character_lorebook> (if non-empty) above
+        one or more <chat_lorebook title="..." priority="override"> blocks.
+    """
+    char_wb = character_store.clean_text(worldbook_body)
+    valid_chat_lbs: List[Dict[str, str]] = []
+    for item in (chat_lorebooks or []):
+        if not isinstance(item, dict):
+            continue
+        content = character_store.clean_text(item.get("content"))
+        if not content:
+            continue
+        lid = character_store.clean_text(item.get("id"))
+        title = character_store.clean_text(item.get("title")) or lid or "本局世界书"
+        valid_chat_lbs.append({"id": lid, "title": title, "content": content})
+
+    if not valid_chat_lbs:
+        return char_wb
+
+    blocks: List[str] = []
+    if char_wb:
+        blocks.append(f"<character_lorebook>\n{char_wb}\n</character_lorebook>")
+
+    for lb in valid_chat_lbs:
+        attr_parts: List[str] = []
+        if lb["id"]:
+            attr_parts.append(f'id="{escape_xml_attr(lb["id"])}"')
+        attr_parts.append(f'title="{escape_xml_attr(lb["title"])}"')
+        attr_parts.append('priority="override"')
+        attrs_str = " ".join(attr_parts)
+        blocks.append(
+            f"<{ 'chat_lorebook' } {attrs_str}>\n"
+            f"<!-- 本局专属世界书（与上方常驻设定冲突时，本局以此为准） -->\n"
+            f"{lb['content']}\n"
+            f"</chat_lorebook>"
+        )
+
+    return "\n\n".join(blocks)
 
 
 def build_section(
@@ -81,6 +209,7 @@ def _build_static_sections(
     user_persona_body: str = "",
     character_card_body: str = "",
     character_id: Optional[str] = None,
+    chat_lorebooks: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, str]:
     wb_headers = [
         "# 世界观、性格深层机制与背景设定集",
@@ -90,7 +219,8 @@ def _build_static_sections(
     clean_note = character_store.clean_text(worldbook_note)
     if clean_note:
         wb_headers.append(f"2. 当前记忆/状态联动：{clean_note}")
-    worldbook_section = build_section("worldbook", wb_headers, worldbook_body)
+    combined_wb_body = format_worldbook_body(worldbook_body, chat_lorebooks=chat_lorebooks)
+    worldbook_section = build_section("worldbook", wb_headers, combined_wb_body)
 
     up_headers = [
         f"# 用户角色设定：{user_name}",
@@ -192,6 +322,7 @@ def build_volume1_pack(
     user_persona_body: str = "",
     style_rules: Optional[str] = None,
     include_mes_example: bool = True,
+    chat_lorebooks: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     """
     Assemble a Volume-1 (new conversation) 6-layer XML startup pack from a
@@ -223,6 +354,7 @@ def build_volume1_pack(
         user_persona_body=user_persona_body,
         character_card_body=card_body,
         character_id=char_id,
+        chat_lorebooks=chat_lorebooks,
     )
 
     final_style = (
@@ -275,6 +407,7 @@ def build_volume2_pack(
     recent_dialogue: str = "",
     character_id: Optional[str] = None,
     template_path: Optional[Path] = None,
+    chat_lorebooks: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     """
     Assemble a Volume-2+ continuation startup pack using templates/startup_pack.xml.tmpl
@@ -288,6 +421,7 @@ def build_volume2_pack(
         user_persona_body=user_persona_body,
         character_card_body=character_card_body,
         character_id=character_id,
+        chat_lorebooks=chat_lorebooks,
     )
 
     current_story_status_section = build_section("current_story_status", [], current_story_status)

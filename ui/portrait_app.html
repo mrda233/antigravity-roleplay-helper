@@ -765,12 +765,94 @@
     background: color-mix(in srgb, var(--color-text-primary, #fff) 10%, transparent);
     overflow: hidden;
   }
-  #mgr-token-fill {
+  #mgr-token-fill,
+  #pick-token-fill {
     height: 100%;
     width: 0%;
     border-radius: 99px;
     background: #34d399;
     transition: width 0.2s ease, background-color 0.2s ease;
+  }
+  .mgr-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--color-text-primary, #fff) 7%, transparent);
+    border: 1px solid var(--color-border-primary, rgba(128,128,128,0.22));
+    flex-shrink: 0;
+  }
+  .mgr-tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--color-text-secondary, #a8b0c2);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .mgr-tab-btn.active {
+    background: var(--char-accent, #8b5cf6);
+    color: #fff;
+  }
+  .pick-lore-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pick-lore-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border-primary, rgba(128,128,128,0.26));
+    background: color-mix(in srgb, var(--color-background-secondary, #1a1d27) 65%, transparent);
+    color: var(--color-text-primary, #eef0f6);
+    font-size: 11px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  .pick-lore-chip:hover {
+    border-color: var(--char-accent, #8b5cf6);
+  }
+  .pick-lore-chip.selected {
+    border-color: var(--char-accent, #8b5cf6);
+    background: color-mix(in srgb, var(--char-accent, #8b5cf6) 20%, transparent);
+  }
+  .pick-lore-order {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: var(--char-accent, #8b5cf6);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .pick-lore-tok {
+    font-size: 10px;
+    color: var(--color-text-tertiary, #848da1);
+  }
+  .pick-lore-tag {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--color-text-primary, #fff) 8%, transparent);
+    color: var(--color-text-secondary, #a8b0c2);
+  }
+  .lore-empty-hint {
+    font-size: 11px;
+    color: var(--color-text-tertiary, #848da1);
+    padding: 4px 0;
   }
   .mgr-footer-actions {
     display: flex;
@@ -921,12 +1003,19 @@
     font-size: 20px;
     font-weight: 700;
   }
-  .pick-edit-btn {
+  .pick-card-actions {
     position: absolute;
     top: 6px;
     right: 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    z-index: 2;
+  }
+  .pick-edit-btn {
     width: 24px;
     height: 24px;
+    padding: 0;
     border-radius: 7px;
     border: 1px solid rgba(255,255,255,0.2);
     background: rgba(15, 18, 26, 0.72);
@@ -937,12 +1026,61 @@
     justify-content: center;
     cursor: pointer;
     opacity: 0.85;
-    z-index: 2;
+  }
+  .pick-edit-btn svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+    pointer-events: none;
   }
   .pick-edit-btn:hover {
     opacity: 1;
     border-color: var(--card-accent, var(--char-accent));
     background: rgba(15, 18, 26, 0.92);
+  }
+  .export-menu {
+    position: fixed;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 176px;
+    padding: 5px;
+    border-radius: 10px;
+    background: var(--color-background-secondary, #1a1d27);
+    border: 1px solid var(--color-border-primary, rgba(128,128,128,0.28));
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+    z-index: 650;
+  }
+  .export-menu.open {
+    display: flex;
+  }
+  .export-menu-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: 7px 9px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color-text-primary, #eef0f6);
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .export-menu-item:hover {
+    background: color-mix(in srgb, var(--char-accent, #8b5cf6) 18%, transparent);
+  }
+  .export-menu-title {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .export-menu-sub {
+    font-size: 10px;
+    color: var(--color-text-tertiary, #848da1);
+    line-height: 1.2;
   }
   .pick-card-foot {
     padding: 7px 8px 8px 8px;
@@ -1133,7 +1271,8 @@
 
   <input id="file-input" type="file" accept="image/*" style="display:none" />
   <input id="mgr-sprite-input" type="file" accept="image/*" style="display:none" />
-  <input id="mgr-json-input" type="file" accept=".json,application/json" style="display:none" />
+  <input id="mgr-json-input" type="file" accept=".json,.png,application/json,image/png" style="display:none" />
+  <input id="lore-json-input" type="file" accept=".json,application/json" style="display:none" />
 
   <div id="standby-view">
     <div class="standby-dot">✦</div>
@@ -1172,7 +1311,9 @@
     <div id="picker-step1" class="pick-body">
       <div class="mgr-header">
         <div class="mgr-header-title">选择角色开启对话</div>
-        <button type="button" id="btn-pick-import" class="mini-btn" title="从酒馆 V2/V3 JSON 导入为新角色">导入 JSON</button>
+        <button type="button" id="btn-pick-refresh" class="mini-btn" title="刷新角色库与立绘列表">↻ 刷新</button>
+        <button type="button" id="btn-pick-import" class="mini-btn" title="导入酒馆 V2/V3 JSON 或 PNG 角色卡">导入卡</button>
+        <button type="button" id="btn-pick-lorebooks" class="mini-btn" title="管理可跨角色复用的聊天世界书">世界书</button>
         <button type="button" id="btn-pick-manage" class="mini-btn">+ 角色管理</button>
         <button type="button" id="btn-pick-close1" class="mini-btn" title="关闭">✕</button>
       </div>
@@ -1186,6 +1327,7 @@
       <div class="mgr-header">
         <button type="button" id="btn-pick-back" class="mini-btn">‹ 返回</button>
         <div class="mgr-header-title" id="pick-step2-title">选择开场白</div>
+        <button type="button" id="btn-pick-export-cur" class="mini-btn" title="导出为酒馆 PNG 角色卡或 JSON">导出 ▾</button>
         <button type="button" id="btn-pick-edit-cur" class="mini-btn">编辑角色卡</button>
         <button type="button" id="btn-pick-close2" class="mini-btn" title="关闭">✕</button>
       </div>
@@ -1214,6 +1356,19 @@
         </div>
 
         <div class="mgr-section">
+          <div class="mgr-section-head">
+            <span class="mgr-section-title">本局聊天世界书（可选）</span>
+            <div class="carousel-nav">
+              <span class="meta-count" id="pick-lore-count">未挂载</span>
+              <button type="button" id="btn-pick-lore-clear" class="mini-btn" style="display:none" title="清除本局已勾选的聊天世界书">清空已选</button>
+              <button type="button" id="btn-pick-lore-manage" class="mini-btn" title="新建或编辑聊天世界书">管理</button>
+            </div>
+          </div>
+          <div id="pick-lore-chips" class="pick-lore-chips"></div>
+          <div class="mgr-hint">独立存储、可跨角色多选叠加，开局一次性注入静态层（优先级高于角色常驻世界书），绝不修改角色卡本体。</div>
+        </div>
+
+        <div class="mgr-section">
           <div class="carousel-bar">
             <div class="carousel-nav">
               <span class="mgr-section-title">开场白轮盘</span>
@@ -1226,12 +1381,22 @@
               <button type="button" id="btn-pick-gclear" class="mini-btn" title="清空文本框手写自定义开场白">清空手写</button>
             </div>
           </div>
-          <textarea id="pick-greeting-text" rows="9" placeholder="可直接修改此开场白，或清空手写自定义开场白（留空则仅注入角色设定与世界书）..."></textarea>
+          <textarea id="pick-greeting-text" rows="8" placeholder="可直接修改此开场白，或清空手写自定义开场白（留空则仅注入角色设定与世界书）..."></textarea>
           <div class="mgr-hint" id="pick-xml-hint">只复制到剪贴板，绝不自动发送；粘贴（Ctrl+V）到输入框审阅后手动提交。</div>
         </div>
       </div>
 
       <div class="mgr-footer">
+        <div class="token-bar-wrap" id="pick-token-wrap">
+          <div class="token-bar-top">
+            <span class="token-bar-left">
+              <span id="pick-token-text">开局静态层预估 ~0 tokens</span>
+              <span id="pick-token-zone" class="token-zone-pill">黄金区</span>
+            </span>
+            <span class="token-cap">/ 24k 建议上限</span>
+          </div>
+          <div class="token-track"><div id="pick-token-fill"></div></div>
+        </div>
         <div class="mgr-footer-actions">
           <button type="button" id="btn-pick-back2" class="ghost-btn">返回选卡</button>
           <span class="spacer"></span>
@@ -1258,11 +1423,16 @@
 
   <div id="char-modal" class="modal-backdrop">
     <div class="mgr-header">
+      <div class="mgr-tabs" role="tablist">
+        <button type="button" id="tab-mgr-chars" class="mgr-tab-btn active" role="tab">角色卡</button>
+        <button type="button" id="tab-mgr-lore" class="mgr-tab-btn" role="tab">聊天世界书</button>
+      </div>
       <div class="mgr-header-title" id="mgr-header-title">角色卡管理</div>
-      <button type="button" id="btn-mgr-import-new" class="mini-btn" title="从酒馆 V2/V3 JSON 导入为新角色">导入酒馆 JSON</button>
+      <button type="button" id="btn-mgr-import-new" class="mini-btn" title="从酒馆 V2/V3 JSON 或 PNG 导入为新角色">导入酒馆卡</button>
+      <button type="button" id="btn-lore-import" class="mini-btn" style="display:none" title="导入从酒馆手动导出的世界书 JSON（自动合并所有启用条目）">导入世界书 JSON</button>
       <button type="button" id="btn-mgr-close" class="mini-btn" title="关闭管理面板">✕</button>
     </div>
-    <div class="mgr-body">
+    <div class="mgr-body" id="mgr-char-body">
       <aside class="mgr-sidebar">
         <button type="button" id="btn-mgr-new" class="primary-btn" style="padding:6px 10px;font-size:11px;white-space:nowrap">+ 新建角色</button>
         <div id="mgr-char-list"></div>
@@ -1409,7 +1579,8 @@
           </div>
           <div class="mgr-footer-actions">
             <button type="button" id="btn-mgr-delete" class="danger-btn" title="仅删除角色卡 JSON，不删除立绘图片">删除</button>
-            <button type="button" id="btn-mgr-import-overwrite" class="ghost-btn" title="导入酒馆 JSON 并合并到当前角色（保留立绘目录）">导入覆盖</button>
+            <button type="button" id="btn-mgr-import-overwrite" class="ghost-btn" title="导入酒馆 JSON 或 PNG 并合并到当前角色（保留立绘目录）">导入覆盖</button>
+            <button type="button" id="btn-mgr-export" class="ghost-btn" title="导出为酒馆 PNG 角色卡或 JSON（世界书保留单条）">导出 ▾</button>
             <span class="spacer"></span>
             <button type="button" id="btn-modal-cancel" class="ghost-btn">关闭</button>
             <button type="submit" id="btn-modal-submit" class="primary-btn">保存角色卡</button>
@@ -1417,6 +1588,59 @@
         </div>
       </form>
     </div>
+    <div class="mgr-body" id="mgr-lore-body" style="display:none">
+      <aside class="mgr-sidebar">
+        <button type="button" id="btn-lore-new" class="primary-btn" style="padding:6px 10px;font-size:11px;white-space:nowrap">+ 新建世界书</button>
+        <div id="mgr-lore-list"></div>
+      </aside>
+      <form id="lore-form" class="mgr-form">
+        <div class="mgr-scroll">
+          <div class="mgr-section">
+            <div class="mgr-section-head">
+              <span class="mgr-section-title">聊天世界书档案</span>
+              <span class="meta-count" id="lore-id-badge">新建</span>
+            </div>
+            <div class="mgr-grid-2">
+              <div class="field">
+                <label for="inp-lore-title">世界书标题（必填）</label>
+                <input id="inp-lore-title" type="text" placeholder="例如：海边温泉合宿、学园祭 AU" required />
+              </div>
+              <div class="field">
+                <label for="inp-lore-tags">标签（逗号分隔，可选）</label>
+                <input id="inp-lore-tags" type="text" placeholder="例如：AU, 旅行, 规则" />
+              </div>
+            </div>
+          </div>
+          <div class="mgr-section">
+            <div class="mgr-section-head">
+              <span class="mgr-section-title">世界书正文</span>
+              <span class="meta-count" id="cnt-lore-content">0 字 · ~0 tok</span>
+            </div>
+            <textarea id="inp-lore-content" rows="14" placeholder="填写本局共享世界观、地点、事件背景或专属规则；开局时一次性静态注入 <chat_lorebook priority=&quot;override&quot;> 块，不修改角色卡本体..."></textarea>
+            <div class="mgr-hint">独立保存于 chat_lorebooks/&lt;id&gt;.json；正文仅在打开编辑或开局拼装时按需懒加载，不占用侧边栏初始化体积。</div>
+          </div>
+        </div>
+        <div class="mgr-footer">
+          <div class="mgr-footer-actions">
+            <button type="button" id="btn-lore-delete" class="danger-btn" title="删除此聊天世界书（已有对话绑定会自动安全跳过）">删除</button>
+            <span class="spacer"></span>
+            <button type="button" id="btn-lore-cancel" class="ghost-btn">关闭</button>
+            <button type="submit" id="btn-lore-submit" class="primary-btn">保存世界书</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="export-menu" class="export-menu" role="menu">
+    <button type="button" class="export-menu-item" data-fmt="png">
+      <span class="export-menu-title">导出 PNG 角色卡</span>
+      <span class="export-menu-sub">酒馆卡面图 · 含单条世界书</span>
+    </button>
+    <button type="button" class="export-menu-item" data-fmt="json">
+      <span class="export-menu-title">导出 JSON</span>
+      <span class="export-menu-sub">酒馆 V3 标准结构</span>
+    </button>
   </div>
 
   <div id="toast"></div>
@@ -1600,7 +1824,7 @@ function isPreviewActive(r){if(!r||!previewCharId||r.id!==previewCharId)return!1
 function Yz(e,inPreview){if(!e||!e.portraits||!e.portraits.length)return null;if(!inPreview){if(isBoundActive(e)){let ov=Y.binding&&Y.binding.override_sprite_filename||null;if(ov&&e.portraits.some(r=>r.filename===ov))return ov;if(e.default_sprite_filename&&e.portraits.some(r=>r.filename===e.default_sprite_filename))return e.default_sprite_filename;return e.portraits[0].filename}let t=Y.prefs&&Y.prefs.selected_portrait&&Y.prefs.selected_portrait[e.id]||null;if(t&&e.portraits.some(r=>r.filename===t))return t}if(e.default_sprite_filename&&e.portraits.some(r=>r.filename===e.default_sprite_filename))return e.default_sprite_filename;return e.portraits[0].filename}
 function AT(e){let t=Y.prefs||{},r=Y.characters||[],inPv=isPreviewActive(e),o=F("btn-mode");o.textContent=t.mode==="auto"?"\u81EA\u52A8":"\u624B\u52A8",o.classList.toggle("active",t.mode==="auto"&&!t.cleared);let n=F("sel-char"),i=n.value;n.innerHTML="";for(let s of r){let c=document.createElement("option");c.value=s.id,c.textContent=`${s.name} (${(s.portraits||[]).length})`,n.appendChild(c)}e?n.value=e.id:i&&r.some(s=>s.id===i)&&(n.value=i),n.style.display=t.mode==="manual"?"inline-block":"none";let a=F("sel-portrait");if(a.innerHTML="",e&&e.portraits&&e.portraits.length>0){for(let c of e.portraits){let u=document.createElement("option");u.value=c.filename,u.textContent=c.label,a.appendChild(u)}let s=Yz(e,inPv);s&&(a.value=s),a.style.display=e.portraits.length>1&&!inPv?"inline-block":"none"}else a.style.display="none";F("btn-fit").textContent=t.fit==="cover"?"\u7279\u5199":"\u5168\u8EAB";let clr=F("btn-clear-sel");clr&&(clr.style.display=(e&&t.enabled!==!1)?"inline-block":"none")}
 async function ka(){let e=Y.prefs||{},t=Y.active_session||{},r=nd(),inPv=isPreviewActive(r),inBound=isBoundActive(r),hasRpChar=!!((Y.binding&&Y.binding.character_id)||(t.is_rp&&t.character_id));AT(r);let o=F("standby-view"),n=F("stage-view"),k=F("stage-card"),i=F("empty-portrait-view"),a=F("portrait-img");if(e.enabled===!1||!r){o.style.display="flex",n.style.display="none",resetFloatingLayout();let u=F("standby-title"),d=F("standby-sub"),prim=F("standby-primary"),qlbl=F("standby-quick-label"),p=F("standby-quick");prim.innerHTML="",p.innerHTML="",qlbl.style.display="none";if(hasRpChar&&(e.cleared||e.enabled===!1)){u.textContent="\u5DF2\u6E05\u7A7A\u5F53\u524D\u7ACB\u7ED8\u663E\u793A",d.textContent="\u5BF9\u8BDD\u4E0E\u89D2\u8272\u7684\u7ED1\u5B9A\u5DF2\u4FDD\u7559\uFF0C\u53EF\u4E00\u952E\u6062\u590D\u81EA\u52A8\u8BC6\u522B\uFF0C\u6216\u91CD\u65B0\u9009\u62E9\u89D2\u8272\u3002";let bRec=document.createElement("button");bRec.className="primary-btn",bRec.textContent="\u6062\u590D\u81EA\u52A8\u8BC6\u522B",bRec.addEventListener("click",()=>un({mode:"auto",cleared:!1,enabled:!0})),prim.appendChild(bRec);let bPick=document.createElement("button");bPick.className="ghost-btn",bPick.style.marginTop="0",bPick.textContent="\u9009\u62E9\u89D2\u8272",bPick.addEventListener("click",()=>openPicker()),prim.appendChild(bPick);let bMgr=document.createElement("button");bMgr.className="ghost-btn",bMgr.style.marginTop="0",bMgr.textContent="\u89D2\u8272\u7BA1\u7406",bMgr.addEventListener("click",()=>openManager()),prim.appendChild(bMgr)}else{if(t.is_rp&&!t.character_id){u.textContent="\u68C0\u6D4B\u5230 RP \u5BF9\u8BDD\uFF0C\u4F46\u89D2\u8272\u4E0D\u5728\u5E93\u4E2D";d.textContent="\u53EF\u70B9\u51FB\u4E0B\u65B9\u300C\u89D2\u8272\u7BA1\u7406\u300D\u6DFB\u52A0\u6216\u5BFC\u5165\u89D2\u8272\u5361\uFF0C\u6216\u70B9\u300C\u9009\u62E9\u89D2\u8272\u300D\u91CD\u65B0\u5F00\u5C40\u3002"}else{u.textContent="\u65B0\u5BF9\u8BDD / \u666E\u901A\u5BF9\u8BDD";d.textContent="\u70B9\u51FB\u300C\u9009\u62E9\u89D2\u8272\u300D\u62FC\u88C5\u7B2C\u4E00\u5377\u516D\u5C42 XML \u5F00\u542F\u89D2\u8272\u626E\u6F14\uFF0C\u6216\u7BA1\u7406\u672C\u5730\u89D2\u8272\u5361\u5E93\u3002"}let bPick=document.createElement("button");bPick.className="primary-btn",bPick.textContent="\u9009\u62E9\u89D2\u8272",bPick.addEventListener("click",()=>openPicker()),prim.appendChild(bPick);let bMgr=document.createElement("button");bMgr.className="ghost-btn",bMgr.style.marginTop="0",bMgr.textContent="\u89D2\u8272\u7BA1\u7406",bMgr.addEventListener("click",()=>openManager()),prim.appendChild(bMgr)}if((Y.characters||[]).length>0){qlbl.style.display="";for(let h of Y.characters){let v=document.createElement("button");v.className="ghost-btn",v.textContent=`${h.name} (${(h.portraits||[]).length})`,v.addEventListener("click",()=>un({mode:"manual",enabled:!0,cleared:!1,manual_character_id:h.id})),p.appendChild(v)}}return}o.style.display="none",n.style.display="flex",document.documentElement.style.setProperty("--char-accent",r.accent||"#8b5cf6"),F("char-name").textContent=r.full_name||r.name,F("char-sub").textContent=inPv?"\u9884\u89C8\u6001 \xB7 \u8BF7 Ctrl+V \u7C98\u8D34\u5E76\u53D1\u9001\u9996\u6761\u6D88\u606F":(r.subtitle||(inBound?(Y.binding&&Y.binding.override_valid?"\u5DF2\u7ED1\u5B9A \xB7 \u5355\u5BF9\u8BDD\u7ACB\u7ED8":"\u5DF2\u7ED1\u5B9A\u5BF9\u8BDD"):(e.mode==="auto"?"\u81EA\u52A8\u5339\u914D":"\u624B\u52A8\u6A21\u5F0F"))),F("mode-badge").textContent=inPv?"PREVIEW":(inBound?"BOUND":(e.mode==="auto"?"AUTO":"MANUAL"));let s=Yz(r,inPv);if(!s){k&&(k.style.display="none"),a.style.display="none",i.style.display="flex",F("empty-char-title").textContent=r.full_name||r.name,F("empty-char-hint").textContent=inPv?`\u5DF2\u590D\u5236 ${r.name} \u7684\u7B2C\u4E00\u5377\u516D\u5C42 XML\uFF08\u8BE5\u89D2\u8272\u6682\u65E0\u7ACB\u7ED8\uFF0C\u53EF\u62D6\u5165\u56FE\u7247\u6216\u76F4\u63A5 Ctrl+V \u5F00\u804A\uFF09\u3002`:`\u628A ${r.name} \u7684\u7ACB\u7ED8\uFF08PNG / WebP / JPG / JFIF / GIF\uFF09\u76F4\u63A5\u62D6\u5230\u8FD9\u91CC\uFF0C\u6216\u70B9\u51FB\u4E0B\u65B9\u6309\u94AE\u6253\u5F00\u7ACB\u7ED8\u6587\u4EF6\u5939\u653E\u5165\u3002`,td="",za=null,curFilename="",curTopBlank=0,resetFloatingLayout();return}i.style.display="none",k&&(k.style.display="flex"),a.style.display="block",a.classList.toggle("fit-cover",e.fit==="cover"),curFilename=s;let c=`${r.id}::${s}`;if(c!==td){td=c,curTopBlank=0,lastLayoutKey="";let dataUrl=await fetchPortraitDataUrl(r.id,s);if(dataUrl){za=dataUrl,a.src=dataUrl,a.alt=r.name,a.complete&&a.naturalWidth>0&&(curTopBlank=detectTopBlankRatio(a,td,curFilename),scheduleLayout())}else Ke("\u8BFB\u53D6\u7ACB\u7ED8\u5931\u8D25")}else za&&a.src!==za&&(a.src=za),a.complete&&a.naturalWidth>0&&(curTopBlank=detectTopBlankRatio(a,td,curFilename)),scheduleLayout()}
-var Kz=!1,isGlobalSurface=!1,globalAutoOpened=!1,mgrOpen=!1,pickerOpen=!1,previewCharId=null,previewConvId=null,pickCharId=null,pickGreetIdx=0,pickGreetEdited=!1,mgrSelectedId=null,mgrGreetings=[],mgrGreetIdx=0,mgrDeleteArmed=!1,mgrDeleteTimer=null,mgrUploadTarget="",mgrJsonImportMode="new",rd="#a78bfa";
+var Kz=!1,isGlobalSurface=!1,globalAutoOpened=!1,mgrOpen=!1,mgrTab="chars",pickerOpen=!1,previewCharId=null,previewConvId=null,pickCharId=null,pickGreetIdx=0,pickGreetEdited=!1,pickSelectedLoreIds=[],mgrSelectedId=null,mgrGreetings=[],mgrGreetIdx=0,mgrDeleteArmed=!1,mgrDeleteTimer=null,loreSelectedId=null,loreDeleteArmed=!1,loreDeleteTimer=null,mgrUploadTarget="",mgrJsonImportMode="new",rd="#a78bfa";
 async function Gz(){if(mgrOpen||pickerOpen)return;try{let e={},r=at.getHostContext();r&&(e.hostContext=r);let t=await at.callServerTool({name:"get_state",arguments:e});t&&t.structuredContent&&(Y=t.structuredContent,await ka())}catch{}}
 async function handlePortraitSwitch(ch,filename){if(!ch||!filename)return;if(isBoundActive(ch)){try{let convId=(Y.binding&&Y.binding.conversation_id)||(Y.active_session&&Y.active_session.conversation_id)||"",hc=at.getHostContext(),args={character_id:ch.id,filename,...(convId?{conversation_id:convId}:{}),...(hc?{hostContext:hc}:{})};let res=await at.callServerTool({name:"set_conversation_sprite",arguments:args});if(res&&res.isError){Ke(res.content&&res.content[0]&&res.content[0].text||"\u5207\u6362\u7ACB\u7ED8\u5931\u8D25");return}let sc=res&&res.structuredContent;if(sc&&sc.state){Y=sc.state;await ka()}Ke("\u5DF2\u4E3A\u5F53\u524D\u5BF9\u8BDD\u5207\u6362\u7ACB\u7ED8\uFF08\u4E0D\u5F71\u54CD\u9ED8\u8BA4\u7ACB\u7ED8\uFF09")}catch{Ke("\u5207\u6362\u7ACB\u7ED8\u5931\u8D25")}return}await un({selected_portrait:{[ch.id]:filename}})}
 async function un(e){try{let t=Y.active_session&&Y.active_session.conversation_id||"",r=t?{...e,conversation_id:t}:e,o=await at.callServerTool({name:"save_prefs",arguments:r});o&&o.structuredContent&&o.structuredContent.prefs&&(Y.prefs=o.structuredContent.prefs,await ka())}catch{Ke("\u4FDD\u5B58\u8BBE\u7F6E\u5931\u8D25")}}
@@ -1616,17 +1840,17 @@ function resetDeleteArm(){
   let btn=F("btn-mgr-delete");
   if(btn){btn.classList.remove("armed");btn.textContent="\u5220\u9664"}
 }
-function updateMgrTokenMeter(){
-  let desc=F("inp-desc").value||"",wb=F("inp-wb").value||"",ex=F("inp-example").value||"";
-  let tDesc=estimateTokensClient(desc),tWb=estimateTokensClient(wb),tEx=estimateTokensClient(ex);
-  let total=tDesc+tWb+tEx+((tDesc||tWb)?120:0);
-  F("cnt-desc").textContent=`${desc.trim().length} \u5B57 \xB7 ~${tDesc} tok`;
-  F("cnt-wb").textContent=`${wb.trim().length} \u5B57 \xB7 ~${tWb} tok`;
-  F("cnt-example").textContent=`${ex.trim().length} \u5B57 \xB7 ~${tEx} tok`;
-  F("mgr-token-text").textContent=`\u9759\u6001\u5C42\u9884\u4F30 ~${total.toLocaleString()} tokens`;
-  let fill=F("mgr-token-fill");
+function resetLoreDeleteArm(){
+  loreDeleteArmed=!1;
+  if(loreDeleteTimer){clearTimeout(loreDeleteTimer);loreDeleteTimer=null}
+  let btn=F("btn-lore-delete");
+  if(btn){btn.classList.remove("armed");btn.textContent="\u5220\u9664"}
+}
+function applyTokenMeter(total,opts){
+  let textEl=F(opts.textId),fill=F(opts.fillId),zone=F(opts.zoneId),wrap=F(opts.wrapId);
+  if(textEl)textEl.textContent=`${opts.prefix||"\u9759\u6001\u5C42\u9884\u4F30"} ~${total.toLocaleString()} tokens`;
   let pct=Math.min(100,Math.round((total/24000)*100));
-  fill.style.width=`${pct}%`;
+  if(fill)fill.style.width=`${pct}%`;
   let color,bg,label,tip;
   if(total>20000){
     color="#f87171";bg="rgba(248, 113, 113, 0.16)";label="\u9884\u8B66\u533A";
@@ -1638,11 +1862,281 @@ function updateMgrTokenMeter(){
     color="#34d399";bg="rgba(52, 211, 153, 0.16)";label="\u9EC4\u91D1\u533A";
     tip="\u9EC4\u91D1\u533A\uFF080 ~ 12k\uFF09\uFF1A\u5F00\u5C40\u6781\u8F7B\uFF0C\u6A21\u578B\u5BF9\u8BBE\u5B9A\u7EC6\u8282\u6CE8\u610F\u529B\u6700\u96C6\u4E2D\uFF0C\u5355\u5377\u80FD\u804A\u7684\u8F6E\u6570\u6700\u957F\u3002";
   }
-  fill.style.backgroundColor=color;
-  let zone=F("mgr-token-zone");
+  if(fill)fill.style.backgroundColor=color;
   if(zone){zone.textContent=label;zone.style.color=color;zone.style.background=bg}
-  let wrap=F("mgr-token-wrap");
-  if(wrap)wrap.title=tip;
+  if(wrap)wrap.title=opts.detailTip?`${opts.detailTip}\n${tip}`:tip;
+}
+function updateMgrTokenMeter(){
+  let desc=F("inp-desc").value||"",wb=F("inp-wb").value||"",ex=F("inp-example").value||"";
+  let tDesc=estimateTokensClient(desc),tWb=estimateTokensClient(wb),tEx=estimateTokensClient(ex);
+  let total=tDesc+tWb+tEx+((tDesc||tWb)?120:0);
+  F("cnt-desc").textContent=`${desc.trim().length} \u5B57 \xB7 ~${tDesc} tok`;
+  F("cnt-wb").textContent=`${wb.trim().length} \u5B57 \xB7 ~${tWb} tok`;
+  F("cnt-example").textContent=`${ex.trim().length} \u5B57 \xB7 ~${tEx} tok`;
+  applyTokenMeter(total,{wrapId:"mgr-token-wrap",textId:"mgr-token-text",fillId:"mgr-token-fill",zoneId:"mgr-token-zone",prefix:"\u9759\u6001\u5C42\u9884\u4F30"});
+}
+function updateLoreContentCounter(){
+  let txt=F("inp-lore-content").value||"";
+  let tok=estimateTokensClient(txt);
+  F("cnt-lore-content").textContent=`${txt.trim().length} \u5B57 \xB7 ~${tok.toLocaleString()} tok`;
+}
+function getChatLorebooks(){return Array.isArray(Y.chat_lorebooks)?Y.chat_lorebooks:[]}
+function updatePickerTokenMeter(){
+  let ch=mgrFindChar(pickCharId);
+  if(!ch)return;
+  let te=ch.token_estimate||{};
+  let tDesc=te.description!=null?te.description:estimateTokensClient(ch.description||"");
+  let tWb=te.worldbook!=null?te.worldbook:estimateTokensClient(ch.worldbook||"");
+  let incEx=F("pick-inc-example")&&F("pick-inc-example").checked;
+  let tEx=incEx?(te.mes_example!=null?te.mes_example:estimateTokensClient(ch.mes_example||"")):0;
+  let lbs=getChatLorebooks();
+  let lbMap=new Map(lbs.map(x=>[x.id,x]));
+  let tChatLb=0;
+  for(let lid of pickSelectedLoreIds){
+    let item=lbMap.get(lid);
+    if(item)tChatLb+=(item.token_estimate||0);
+  }
+  let greetText=F("pick-greeting-text")?F("pick-greeting-text").value||"":"";
+  let tGreet=estimateTokensClient(greetText);
+  let overhead=(tDesc||tWb||tChatLb)?120:0;
+  let total=tDesc+tWb+tEx+tChatLb+tGreet+overhead;
+  let detail=`\u89D2\u8272\u8BBE\u5B9A ~${tDesc} + \u89D2\u8272\u4E16\u754C\u4E66 ~${tWb} + \u804A\u5929\u4E16\u754C\u4E66 ~${tChatLb} + \u5F53\u524D\u5F00\u573A\u767D ~${tGreet}`+(tEx?` + \u53C2\u8003\u5BF9\u8BDD ~${tEx}`:"");
+  applyTokenMeter(total,{wrapId:"pick-token-wrap",textId:"pick-token-text",fillId:"pick-token-fill",zoneId:"pick-token-zone",prefix:"\u5F00\u5C40\u9759\u6001\u9884\u4F30",detailTip:detail});
+}
+function renderPickerLoreChips(){
+  let box=F("pick-lore-chips");
+  if(!box)return;
+  let lbs=getChatLorebooks();
+  let validSet=new Set(lbs.map(x=>x.id));
+  pickSelectedLoreIds=pickSelectedLoreIds.filter(id=>validSet.has(id));
+  box.innerHTML="";
+  let cntEl=F("pick-lore-count"),clrBtn=F("btn-pick-lore-clear");
+  if(pickSelectedLoreIds.length>0){
+    let selTok=pickSelectedLoreIds.reduce((acc,id)=>{let it=lbs.find(x=>x.id===id);return acc+(it?it.token_estimate||0:0)},0);
+    if(cntEl)cntEl.textContent=`\u5DF2\u9009 ${pickSelectedLoreIds.length} \u672C \xB7 +~${selTok.toLocaleString()} tok`;
+    if(clrBtn)clrBtn.style.display="";
+  }else{
+    if(cntEl)cntEl.textContent="\u672A\u6302\u8F7D";
+    if(clrBtn)clrBtn.style.display="none";
+  }
+  if(!lbs.length){
+    let emp=document.createElement("div");
+    emp.className="lore-empty-hint";
+    emp.textContent="\u6682\u65E0\u804A\u5929\u4E16\u754C\u4E66\uFF0C\u70B9\u53F3\u4E0A\u89D2\u300C\u7BA1\u7406\u300D\u5373\u53EF\u65B0\u5EFA\u53EF\u590D\u7528\u7684\u5BF9\u8BDD\u4E13\u5C5E\u4E16\u754C\u4E66\u3002";
+    box.appendChild(emp);
+    updatePickerTokenMeter();
+    return;
+  }
+  for(let lb of lbs){
+    let orderIdx=pickSelectedLoreIds.indexOf(lb.id);
+    let selected=orderIdx>=0;
+    let chip=document.createElement("button");
+    chip.type="button";
+    chip.className="pick-lore-chip"+(selected?" selected":"");
+    chip.title=(lb.tags&&lb.tags.length?`[${lb.tags.join(", ")}] `:"")+`${lb.title} (~${lb.token_estimate||0} tok)`;
+    if(selected){
+      let ord=document.createElement("span");
+      ord.className="pick-lore-order";
+      ord.textContent=String(orderIdx+1);
+      chip.appendChild(ord);
+    }
+    let ttl=document.createElement("span");
+    ttl.textContent=lb.title;
+    chip.appendChild(ttl);
+    if(lb.tags&&lb.tags.length){
+      let tg=document.createElement("span");
+      tg.className="pick-lore-tag";
+      tg.textContent=lb.tags[0];
+      chip.appendChild(tg);
+    }
+    let tk=document.createElement("span");
+    tk.className="pick-lore-tok";
+    tk.textContent=`~${lb.token_estimate||0}t`;
+    chip.appendChild(tk);
+    chip.addEventListener("click",()=>{
+      let pos=pickSelectedLoreIds.indexOf(lb.id);
+      if(pos>=0)pickSelectedLoreIds.splice(pos,1);
+      else pickSelectedLoreIds.push(lb.id);
+      renderPickerLoreChips();
+    });
+    box.appendChild(chip);
+  }
+  updatePickerTokenMeter();
+}
+function renderMgrLoreSidebar(){
+  let list=F("mgr-lore-list");
+  if(!list)return;
+  list.innerHTML="";
+  let lbs=getChatLorebooks();
+  let tabBtn=F("tab-mgr-lore");
+  if(tabBtn)tabBtn.textContent=lbs.length?`\u804A\u5929\u4E16\u754C\u4E66 (${lbs.length})`:"\u804A\u5929\u4E16\u754C\u4E66";
+  if(!lbs.length){
+    let empty=document.createElement("div");
+    empty.className="mgr-hint";
+    empty.style.padding="8px 4px";
+    empty.textContent="\u6682\u65E0\u804A\u5929\u4E16\u754C\u4E66";
+    list.appendChild(empty);
+    return;
+  }
+  for(let lb of lbs){
+    let item=document.createElement("button");
+    item.type="button";
+    item.className="mgr-char-item"+(lb.id===loreSelectedId?" active":"");
+    let av=document.createElement("div");
+    av.className="mgr-char-av";
+    av.style.background="#6366f1";
+    av.textContent=(lb.title||"?").slice(0,1);
+    let info=document.createElement("div");
+    info.className="mgr-char-info";
+    let nm=document.createElement("div");
+    nm.className="mgr-char-name";
+    nm.textContent=lb.title;
+    let mt=document.createElement("div");
+    mt.className="mgr-char-meta";
+    let tagTxt=(lb.tags&&lb.tags.length)?lb.tags.slice(0,2).join("/")+" \xB7 ":"";
+    mt.textContent=`${tagTxt}~${lb.token_estimate||0}t`;
+    info.appendChild(nm);
+    info.appendChild(mt);
+    item.appendChild(av);
+    item.appendChild(info);
+    item.addEventListener("click",()=>loadLoreIntoEditor(lb.id));
+    list.appendChild(item);
+  }
+}
+async function loadLoreIntoEditor(loreId){
+  resetLoreDeleteArm();
+  loreSelectedId=loreId||null;
+  renderMgrLoreSidebar();
+  if(!loreSelectedId){
+    F("mgr-header-title").textContent="\u804A\u5929\u4E16\u754C\u4E66 \xB7 \u65B0\u5EFA";
+    F("lore-id-badge").textContent="\u65B0\u5EFA";
+    F("inp-lore-title").value="";
+    F("inp-lore-tags").value="";
+    F("inp-lore-content").value="";
+    updateLoreContentCounter();
+    F("btn-lore-delete").style.display="none";
+    F("btn-lore-submit").textContent="\u521B\u5EFA\u4E16\u754C\u4E66";
+    setTimeout(()=>F("inp-lore-title").focus(),30);
+    return;
+  }
+  let sum=getChatLorebooks().find(x=>x.id===loreSelectedId);
+  F("mgr-header-title").textContent=`\u804A\u5929\u4E16\u754C\u4E66 \xB7 ${sum?sum.title:loreSelectedId}`;
+  F("lore-id-badge").textContent=`ID: ${loreSelectedId}`;
+  F("inp-lore-title").value=sum?sum.title:"";
+  F("inp-lore-tags").value=sum&&sum.tags?sum.tags.join(", "):"";
+  F("inp-lore-content").value="\u6B63\u5728\u6309\u9700\u52A0\u8F7D\u6B63\u6587...";
+  F("inp-lore-content").disabled=!0;
+  F("btn-lore-delete").style.display="";
+  F("btn-lore-submit").textContent="\u4FDD\u5B58\u4E16\u754C\u4E66";
+  let reqId=loreSelectedId;
+  try{
+    let res=await at.callServerTool({name:"get_chat_lorebook",arguments:{id:reqId}});
+    if(loreSelectedId!==reqId)return;
+    F("inp-lore-content").disabled=!1;
+    if(res&&!res.isError&&res.structuredContent&&res.structuredContent.lorebook){
+      let lb=res.structuredContent.lorebook;
+      F("inp-lore-title").value=lb.title||"";
+      F("inp-lore-tags").value=(lb.tags||[]).join(", ");
+      F("inp-lore-content").value=lb.content||"";
+      updateLoreContentCounter();
+    }else{
+      F("inp-lore-content").value="";
+      Ke("\u52A0\u8F7D\u4E16\u754C\u4E66\u6B63\u6587\u5931\u8D25");
+    }
+  }catch{
+    if(loreSelectedId===reqId){
+      F("inp-lore-content").disabled=!1;
+      F("inp-lore-content").value="";
+      Ke("\u52A0\u8F7D\u4E16\u754C\u4E66\u6B63\u6587\u5931\u8D25");
+    }
+  }
+}
+async function refreshLorebookList(){
+  try{
+    let res=await at.callServerTool({name:"list_chat_lorebooks",arguments:{}});
+    if(res&&!res.isError&&res.structuredContent&&Array.isArray(res.structuredContent.lorebooks)){
+      Y.chat_lorebooks=res.structuredContent.lorebooks;
+    }
+  }catch{}
+  renderMgrLoreSidebar();
+}
+async function handleSaveLorebook(e){
+  e.preventDefault();
+  let title=F("inp-lore-title").value.trim();
+  if(!title){Ke("\u8BF7\u8F93\u5165\u4E16\u754C\u4E66\u6807\u9898");F("inp-lore-title").focus();return}
+  let btn=F("btn-lore-submit");
+  btn.disabled=!0;
+  try{
+    let tagsRaw=F("inp-lore-tags").value.trim();
+    let tags=tagsRaw?tagsRaw.replace(/\uFF0C/g,",").split(",").map(x=>x.trim()).filter(Boolean):[];
+    let payload={title,tags,content:F("inp-lore-content").value};
+    if(loreSelectedId)payload.id=loreSelectedId;
+    let res=await at.callServerTool({name:"save_chat_lorebook",arguments:payload});
+    if(res&&res.isError){
+      Ke(res.content&&res.content[0]&&res.content[0].text||"\u4FDD\u5B58\u4E16\u754C\u4E66\u5931\u8D25");
+      return;
+    }
+    let sc=res&&res.structuredContent;
+    if(sc&&Array.isArray(sc.lorebooks))Y.chat_lorebooks=sc.lorebooks;
+    let saved=sc&&sc.lorebook;
+    if(saved){
+      loreSelectedId=saved.id;
+      F("mgr-header-title").textContent=`\u804A\u5929\u4E16\u754C\u4E66 \xB7 ${saved.title}`;
+      F("lore-id-badge").textContent=`ID: ${saved.id}`;
+      F("btn-lore-delete").style.display="";
+      F("btn-lore-submit").textContent="\u4FDD\u5B58\u4E16\u754C\u4E66";
+      updateLoreContentCounter();
+    }
+    renderMgrLoreSidebar();
+    if(pickerOpen&&F("picker-step2").style.display!=="none")renderPickerLoreChips();
+    Ke(`\u5DF2\u4FDD\u5B58\u4E16\u754C\u4E66\uFF1A${saved?saved.title:title}`);
+  }catch{
+    Ke("\u4FDD\u5B58\u4E16\u754C\u4E66\u5931\u8D25");
+  }finally{
+    btn.disabled=!1;
+  }
+}
+async function handleDeleteLorebook(){
+  if(!loreSelectedId)return;
+  let btn=F("btn-lore-delete");
+  if(!loreDeleteArmed){
+    loreDeleteArmed=!0;
+    btn.classList.add("armed");
+    btn.textContent="\u786E\u8BA4\u5220\u9664\uFF1F";
+    loreDeleteTimer=setTimeout(resetLoreDeleteArm,3200);
+    return;
+  }
+  resetLoreDeleteArm();
+  try{
+    let res=await at.callServerTool({name:"delete_chat_lorebook",arguments:{id:loreSelectedId}});
+    if(res&&res.isError){Ke("\u5220\u9664\u4E16\u754C\u4E66\u5931\u8D25");return}
+    let sc=res&&res.structuredContent;
+    if(sc&&Array.isArray(sc.lorebooks))Y.chat_lorebooks=sc.lorebooks;
+    let nextId=getChatLorebooks()[0]?getChatLorebooks()[0].id:null;
+    await loadLoreIntoEditor(nextId);
+    if(pickerOpen&&F("picker-step2").style.display!=="none")renderPickerLoreChips();
+    Ke("\u5DF2\u5220\u9664\u804A\u5929\u4E16\u754C\u4E66");
+  }catch{
+    Ke("\u5220\u9664\u4E16\u754C\u4E66\u5931\u8D25");
+  }
+}
+async function switchMgrTab(tab){
+  mgrTab=tab==="lorebooks"?"lorebooks":"chars";
+  F("tab-mgr-chars").classList.toggle("active",mgrTab==="chars");
+  F("tab-mgr-lore").classList.toggle("active",mgrTab==="lorebooks");
+  F("mgr-char-body").style.display=mgrTab==="chars"?"flex":"none";
+  F("mgr-lore-body").style.display=mgrTab==="lorebooks"?"flex":"none";
+  F("btn-mgr-import-new").style.display=mgrTab==="chars"?"":"none";
+  F("btn-lore-import").style.display=mgrTab==="lorebooks"?"":"none";
+  if(mgrTab==="lorebooks"){
+    await refreshLorebookList();
+    let lbs=getChatLorebooks();
+    let targetId=(loreSelectedId&&lbs.some(x=>x.id===loreSelectedId))?loreSelectedId:(lbs[0]?lbs[0].id:null);
+    await loadLoreIntoEditor(targetId);
+  }else{
+    let ch=mgrFindChar(mgrSelectedId);
+    F("mgr-header-title").textContent=ch?`\u89D2\u8272\u5361\u7BA1\u7406 \xB7 ${ch.name}`:"\u89D2\u8272\u5361\u7BA1\u7406 \xB7 \u65B0\u5EFA\u89D2\u8272";
+  }
 }
 function renderMgrGreetings(){
   let n=mgrGreetings.length;
@@ -1786,6 +2280,7 @@ function loadCharIntoEditor(charId){
     updateMgrTokenMeter();
     F("btn-mgr-delete").style.display="none";
     F("btn-mgr-import-overwrite").style.display="none";
+    F("btn-mgr-export").style.display="none";
     F("btn-modal-submit").textContent="\u521B\u5EFA\u89D2\u8272\u5361";
     setTimeout(()=>F("inp-name").focus(),30);
     return;
@@ -1810,9 +2305,10 @@ function loadCharIntoEditor(charId){
   updateMgrTokenMeter();
   F("btn-mgr-delete").style.display="";
   F("btn-mgr-import-overwrite").style.display="";
+  F("btn-mgr-export").style.display="";
   F("btn-modal-submit").textContent="\u4FDD\u5B58\u89D2\u8272\u5361";
 }
-function openManager(targetCharId){
+function openManager(targetCharId,tab){
   mgrOpen=!0;
   F("char-modal").classList.add("open");
   let initialId=targetCharId;
@@ -1821,14 +2317,23 @@ function openManager(targetCharId){
     initialId=active?active.id:(Y.characters&&Y.characters[0]?Y.characters[0].id:null);
   }
   loadCharIntoEditor(initialId);
+  renderMgrLoreSidebar();
+  switchMgrTab(tab==="lorebooks"?"lorebooks":"chars");
 }
 function closeManager(){
   mgrOpen=!1;
   resetDeleteArm();
+  resetLoreDeleteArm();
   F("char-modal").classList.remove("open");
   if(pickerOpen){
     if(F("picker-step2").style.display!=="none"&&pickCharId&&mgrFindChar(pickCharId)){
-      openPickerStep2(pickCharId);
+      let savedLbs=[...pickSelectedLoreIds];
+      if(mgrTab==="chars"){
+        openPickerStep2(pickCharId);
+        pickSelectedLoreIds=savedLbs;
+      }
+      renderPickerLoreChips();
+      updatePickerTokenMeter();
     }else{
       renderPickerGrid();
     }
@@ -1901,19 +2406,30 @@ function renderPickerGrid(){
       });
     }
 
+    let actBox=document.createElement("div");
+    actBox.className="pick-card-actions";
+    let expBtn=document.createElement("button");
+    expBtn.type="button";
+    expBtn.className="pick-edit-btn";
+    expBtn.title="\u5BFC\u51FA\u89D2\u8272\u5361\uFF08PNG / JSON\uFF09";
+    expBtn.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7.5L8 10.5L11 7.5"/><path d="M2.5 12.5h11"/></svg>';
+    expBtn.addEventListener("click",ev=>{ev.stopPropagation();openExportMenu(ch.id,expBtn)});
     let editBtn=document.createElement("button");
     editBtn.type="button";
     editBtn.className="pick-edit-btn";
     editBtn.title="\u7F16\u8F91\u89D2\u8272\u5361";
     editBtn.textContent="\u270E";
     editBtn.addEventListener("click",ev=>{ev.stopPropagation();openManager(ch.id)});
-    thumb.appendChild(editBtn);
+    actBox.appendChild(expBtn);
+    actBox.appendChild(editBtn);
+    thumb.appendChild(actBox);
 
     let foot=document.createElement("div");
     foot.className="pick-card-foot";
     let nm=document.createElement("div");
     nm.className="pick-card-name";
-    nm.textContent=ch.full_name||ch.name;
+    nm.textContent=ch.name||ch.full_name;
+    nm.title=(ch.full_name&&ch.full_name!==ch.name)?`${ch.name} (${ch.full_name})`:(ch.name||"");
     let sub=document.createElement("div");
     sub.className="pick-card-sub";
     let gCnt=(ch.greetings||[]).length;
@@ -1948,6 +2464,7 @@ function renderPickerGreeting(){
     F("btn-pick-gnext").disabled=n<=1;
     F("pick-greeting-text").value=gs[pickGreetIdx]||"";
   }
+  updatePickerTokenMeter();
 }
 function openPickerStep2(charId){
   let ch=mgrFindChar(charId);
@@ -1955,10 +2472,11 @@ function openPickerStep2(charId){
   pickCharId=ch.id;
   pickGreetIdx=0;
   pickGreetEdited=!1;
+  pickSelectedLoreIds=[];
   F("picker-step1").style.display="none";
   F("picker-step2").style.display="flex";
   F("pick-step2-title").textContent=`${ch.name} \xB7 \u9009\u62E9\u5F00\u573A\u767D`;
-  F("pick-banner-name").textContent=ch.full_name||ch.name;
+  F("pick-banner-name").textContent=ch.name||ch.full_name;
   let bits=[];
   if(ch.worldbook)bits.push("\u542B\u4E16\u754C\u4E66");
   if(ch.description)bits.push("\u542B\u89D2\u8272\u8BBE\u5B9A");
@@ -1988,6 +2506,47 @@ function openPickerStep2(charId){
   F("pick-inc-example").disabled=!hasEx;
   F("pick-inc-example-wrap").style.opacity=hasEx?"1":"0.5";
   renderPickerGreeting();
+  renderPickerLoreChips();
+  refreshLorebookList().then(()=>{if(pickerOpen&&pickCharId===ch.id)renderPickerLoreChips()});
+}
+async function handleLoreJsonImportFile(file){
+  if(!file)return;
+  let reader=new FileReader;
+  reader.onload=async()=>{
+    try{
+      let text=String(reader.result||"");
+      let res=await at.callServerTool({
+        name:"import_chat_lorebook_json",
+        arguments:{json_text:text,filename:file.name||""},
+      });
+      if(res&&res.isError){
+        Ke(res.content&&res.content[0]&&res.content[0].text||"\u5BFC\u5165\u4E16\u754C\u4E66 JSON \u5931\u8D25");
+        return;
+      }
+      let sc=res&&res.structuredContent;
+      if(sc&&Array.isArray(sc.lorebooks))Y.chat_lorebooks=sc.lorebooks;
+      let lb=sc&&sc.lorebook;
+      if(lb){
+        loreSelectedId=lb.id;
+        F("mgr-header-title").textContent=`\u804A\u5929\u4E16\u754C\u4E66 \xB7 ${lb.title}`;
+        F("lore-id-badge").textContent=`ID: ${lb.id}`;
+        F("inp-lore-title").value=lb.title||"";
+        F("inp-lore-tags").value=(lb.tags||[]).join(", ");
+        F("inp-lore-content").disabled=!1;
+        F("inp-lore-content").value=lb.content||"";
+        F("btn-lore-delete").style.display="";
+        F("btn-lore-submit").textContent="\u4FDD\u5B58\u4E16\u754C\u4E66";
+        updateLoreContentCounter();
+      }
+      renderMgrLoreSidebar();
+      if(pickerOpen&&F("picker-step2").style.display!=="none")renderPickerLoreChips();
+      let cnt=sc&&sc.entry_count||1;
+      Ke(`\u5DF2\u5BFC\u5165\u804A\u5929\u4E16\u754C\u4E66\uFF1A${lb?lb.title:""}\uFF08\u5408\u5E76 ${cnt} \u6761\uFF09`);
+    }catch{
+      Ke("\u5BFC\u5165\u9152\u9986\u4E16\u754C\u4E66 JSON \u5931\u8D25");
+    }
+  };
+  reader.readAsText(file,"utf-8");
 }
 function openCopyFallback(xmlText){
   F("copy-fallback-text").value=xmlText||"";
@@ -2021,14 +2580,17 @@ async function handleInjectVolume1(){
   let btn=F("btn-pick-inject");
   btn.disabled=!0;
   try{
+    let convId=(Y.active_session&&Y.active_session.conversation_id)||"";
     let res=await at.callServerTool({
       name:"build_volume1_pack",
       arguments:{
         character_id:ch.id,
         greeting:F("pick-greeting-text").value,
         user_name:F("pick-user-name").value.trim(),
+        chat_lorebook_ids:[...pickSelectedLoreIds],
         include_mes_example:F("pick-inc-example").checked,
         copy_to_clipboard:!0,
+        ...(convId?{conversation_id:convId}:{}),
       },
     });
     if(res&&res.isError){
@@ -2108,6 +2670,155 @@ async function handleSaveCharacterCard(e){
     btn.disabled=!1;
   }
 }
+var exportMenuCharId=null,exportMenuAnchor=null;
+function closeExportMenu(){
+  exportMenuCharId=null;
+  exportMenuAnchor=null;
+  let m=F("export-menu");
+  m&&m.classList.remove("open");
+}
+function openExportMenu(charId,anchorEl){
+  let m=F("export-menu");
+  if(!m||!charId||!anchorEl)return;
+  if(m.classList.contains("open")&&exportMenuCharId===charId&&exportMenuAnchor===anchorEl){
+    closeExportMenu();
+    return;
+  }
+  exportMenuCharId=charId;
+  exportMenuAnchor=anchorEl;
+  m.classList.add("open");
+  let rect=anchorEl.getBoundingClientRect();
+  let mw=m.offsetWidth||180,mh=m.offsetHeight||96;
+  let vw=window.innerWidth||document.documentElement.clientWidth||800;
+  let vh=window.innerHeight||document.documentElement.clientHeight||600;
+  let left=Math.min(Math.max(8,rect.right-mw),Math.max(8,vw-mw-8));
+  let top=rect.bottom+6;
+  if(top+mh>vh-8&&rect.top-mh-6>=8){
+    top=rect.top-mh-6;
+  }
+  m.style.left=`${Math.round(left)}px`;
+  m.style.top=`${Math.round(top)}px`;
+}
+async function buildCoverPngDataUrl(ch){
+  let coverFile=ch&&(ch.avatar_filename||ch.default_sprite_filename||(ch.portraits&&ch.portraits[0]&&ch.portraits[0].filename))||"";
+  if(ch&&coverFile){
+    let dataUrl=await fetchPortraitDataUrl(ch.id,coverFile);
+    if(dataUrl){
+      try{
+        let img=await new Promise((resolve,reject)=>{
+          let im=new Image;
+          im.onload=()=>resolve(im);
+          im.onerror=reject;
+          im.src=dataUrl;
+        });
+        let w=img.naturalWidth||512,h=img.naturalHeight||768;
+        let cv=document.createElement("canvas");
+        cv.width=w;
+        cv.height=h;
+        let ctx=cv.getContext("2d");
+        ctx.drawImage(img,0,0,w,h);
+        return cv.toDataURL("image/png");
+      }catch{}
+    }
+  }
+  // Fallback: generate a clean 512x768 themed PNG card cover when character has no portrait yet
+  let cv=document.createElement("canvas");
+  cv.width=512;
+  cv.height=768;
+  let ctx=cv.getContext("2d");
+  let accent=(ch&&ch.accent)||"#8b5cf6";
+  let grad=ctx.createLinearGradient(0,0,512,768);
+  grad.addColorStop(0,"#141826");
+  grad.addColorStop(1,"#0b0d15");
+  ctx.fillStyle=grad;
+  ctx.fillRect(0,0,512,768);
+  ctx.globalAlpha=0.26;
+  ctx.fillStyle=accent;
+  ctx.beginPath();
+  ctx.arc(256,280,200,0,Math.PI*2);
+  ctx.fill();
+  ctx.globalAlpha=1;
+  ctx.strokeStyle=accent;
+  ctx.lineWidth=4;
+  ctx.beginPath();
+  ctx.arc(256,280,104,0,Math.PI*2);
+  ctx.stroke();
+  let label=(ch&&(ch.name||ch.full_name))||"RP";
+  ctx.fillStyle="#eef0f6";
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.font='700 84px "Segoe UI","Microsoft YaHei",sans-serif';
+  ctx.fillText(label.slice(0,1),256,284);
+  ctx.font='700 34px "Segoe UI","Microsoft YaHei",sans-serif';
+  ctx.fillText(label.slice(0,16),256,465);
+  if(ch&&ch.subtitle){
+    ctx.fillStyle="#9aa3b8";
+    ctx.font='400 20px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.fillText(String(ch.subtitle).slice(0,24),256,512);
+  }
+  return cv.toDataURL("image/png");
+}
+async function handleExportCharacterCard(charId,format,triggerBtn){
+  if(!charId)return;
+  let fmt=format==="png"?"png":"json";
+  let btn=triggerBtn||null;
+  if(btn)btn.disabled=!0;
+  try{
+    let args={character_id:charId,format:fmt,reveal_in_folder:!0};
+    let ch=mgrFindChar(charId);
+    if(fmt==="png"){
+      let coverFile=ch&&(ch.avatar_filename||ch.default_sprite_filename||(ch.portraits&&ch.portraits[0]&&ch.portraits[0].filename))||"";
+      if(!coverFile||!/\.png$/i.test(coverFile)){
+        Ke("\u6B63\u5728\u751F\u6210 PNG \u5C01\u9762...");
+        args.cover_png_data_url=await buildCoverPngDataUrl(ch);
+      }
+    }
+    let res=await at.callServerTool({name:"export_character_json",arguments:args});
+    let sc=res&&res.structuredContent;
+    if(fmt==="png"&&sc&&sc.need_cover_png&&!args.cover_png_data_url){
+      Ke("\u6B63\u5728\u8F6C\u7801 PNG \u5C01\u9762...");
+      args.cover_png_data_url=await buildCoverPngDataUrl(ch);
+      res=await at.callServerTool({name:"export_character_json",arguments:args});
+      sc=res&&res.structuredContent;
+    }
+    if(res&&res.isError){
+      Ke(res.content&&res.content[0]&&res.content[0].text||"\u5BFC\u51FA\u89D2\u8272\u5361\u5931\u8D25");
+      return;
+    }
+    if(sc&&sc.filename){
+      Ke(`\u5DF2\u5BFC\u51FA\uFF1A${sc.filename}`);
+    }else{
+      Ke(fmt==="png"?"\u5DF2\u5BFC\u51FA PNG \u89D2\u8272\u5361":"\u5DF2\u5BFC\u51FA\u89D2\u8272\u5361 JSON");
+    }
+  }catch{
+    Ke("\u5BFC\u51FA\u89D2\u8272\u5361\u5931\u8D25");
+  }finally{
+    if(btn)btn.disabled=!1;
+  }
+}
+async function handleRefreshPicker(){
+  let btn=F("btn-pick-refresh");
+  if(btn){btn.disabled=!0;btn.textContent="\u5237\u65B0\u4E2D..."}
+  try{
+    imgCache.clear();
+    td="";
+    let e={},r=at.getHostContext();
+    r&&(e.hostContext=r);
+    let t=await at.callServerTool({name:"get_state",arguments:e});
+    if(t&&t.structuredContent){
+      Y=t.structuredContent;
+      renderPickerGrid();
+      if(!isGlobalSurface)await ka();
+      Ke("\u5DF2\u5237\u65B0\u89D2\u8272\u5E93");
+    }else{
+      Ke("\u5237\u65B0\u5931\u8D25");
+    }
+  }catch{
+    Ke("\u5237\u65B0\u5931\u8D25");
+  }finally{
+    if(btn){btn.disabled=!1;btn.textContent="\u21BB \u5237\u65B0"}
+  }
+}
 async function handleDeleteCharacterCard(){
   if(!mgrSelectedId)return;
   let btn=F("btn-mgr-delete");
@@ -2125,9 +2836,15 @@ async function handleDeleteCharacterCard(){
     if(res&&res.isError){Ke("\u5220\u9664\u5931\u8D25");return}
     let sc=res&&res.structuredContent;
     if(sc&&sc.state)Y=sc.state;
+    if(sc&&sc.deleted===!1){
+      Ke("\u672A\u627E\u5230\u53EF\u5220\u9664\u7684\u89D2\u8272\u5361");
+      return;
+    }
     td="";
     let nextId=Y.characters&&Y.characters[0]?Y.characters[0].id:null;
     loadCharIntoEditor(nextId);
+    if(pickerOpen)renderPickerGrid();
+    if(!isGlobalSurface)await ka();
     Ke("\u5DF2\u5220\u9664\u89D2\u8272\u5361\uFF08\u7ACB\u7ED8\u56FE\u7247\u5DF2\u4FDD\u7559\uFF09");
   }catch{
     Ke("\u5220\u9664\u89D2\u8272\u5361\u5931\u8D25");
@@ -2173,22 +2890,38 @@ async function handleMgrSpriteUpload(file){
 }
 async function handleJsonImportFile(file){
   if(!file)return;
+  let isPng=file.type==="image/png"||/\.png$/i.test(file.name||"");
   let reader=new FileReader;
   reader.onload=async()=>{
     try{
-      let text=String(reader.result||"");
       let convId=Y.active_session&&Y.active_session.conversation_id||"";
-      let args={json_text:text,...(convId?{conversation_id:convId}:{})};
-      if(mgrJsonImportMode==="overwrite"&&mgrSelectedId){
-        args.character_id=mgrSelectedId;
+      let res;
+      if(isPng){
+        Ke(`\u6B63\u5728\u89E3\u6790 PNG \u89D2\u8272\u5361 ${file.name}...`);
+        let args={
+          png_data_url:String(reader.result||""),
+          filename:file.name||"card.png",
+          ...(convId?{conversation_id:convId}:{}),
+        };
+        if(mgrJsonImportMode==="overwrite"&&mgrSelectedId){
+          args.character_id=mgrSelectedId;
+        }
+        res=await at.callServerTool({name:"import_character_png",arguments:args});
+      }else{
+        let text=String(reader.result||"");
+        let args={json_text:text,...(convId?{conversation_id:convId}:{})};
+        if(mgrJsonImportMode==="overwrite"&&mgrSelectedId){
+          args.character_id=mgrSelectedId;
+        }
+        res=await at.callServerTool({name:"import_character_json",arguments:args});
       }
-      let res=await at.callServerTool({name:"import_character_json",arguments:args});
       if(res&&res.isError){
-        Ke(res.content&&res.content[0]&&res.content[0].text||"\u5BFC\u5165 JSON \u5931\u8D25");
+        Ke(res.content&&res.content[0]&&res.content[0].text||(isPng?"\u5BFC\u5165 PNG \u89D2\u8272\u5361\u5931\u8D25":"\u5BFC\u5165 JSON \u5931\u8D25"));
         return;
       }
       let sc=res&&res.structuredContent;
       if(sc&&sc.state)Y=sc.state;
+      if(isPng)imgCache.clear();
       let cid=sc&&sc.character&&sc.character.id||mgrSelectedId;
       td="";
       if(mgrOpen){
@@ -2199,38 +2932,71 @@ async function handleJsonImportFile(file){
       }else if(!mgrOpen){
         ka();
       }
-      Ke(`\u5DF2\u5BFC\u5165\u89D2\u8272\u5361\uFF1A${sc.character.full_name||sc.character.name}`);
+      Ke(`\u5DF2\u5BFC\u5165\u89D2\u8272\u5361\uFF1A${sc.character.name||sc.character.full_name}`);
     }catch{
-      Ke("\u5BFC\u5165\u9152\u9986 JSON \u5931\u8D25");
+      Ke(isPng?"\u5BFC\u5165\u9152\u9986 PNG \u5931\u8D25":"\u5BFC\u5165\u9152\u9986 JSON \u5931\u8D25");
     }
   };
-  reader.readAsText(file,"utf-8");
+  if(isPng){
+    reader.readAsDataURL(file);
+  }else{
+    reader.readAsText(file,"utf-8");
+  }
 }
 function DT(){
   F("btn-pick-char").addEventListener("click",()=>openPicker());
   F("btn-pick-close1").addEventListener("click",closePicker);
   F("btn-pick-close2").addEventListener("click",closePicker);
+  F("btn-pick-refresh").addEventListener("click",handleRefreshPicker);
   F("btn-pick-import").addEventListener("click",()=>{mgrJsonImportMode="new";F("mgr-json-input").click()});
-  F("btn-pick-manage").addEventListener("click",()=>openManager());
-  F("btn-pick-edit-cur").addEventListener("click",()=>{pickCharId&&openManager(pickCharId)});
+  F("btn-pick-lorebooks").addEventListener("click",()=>openManager(void 0,"lorebooks"));
+  F("btn-pick-manage").addEventListener("click",()=>openManager(void 0,"chars"));
+  F("btn-pick-lore-manage").addEventListener("click",()=>openManager(pickCharId,"lorebooks"));
+  F("btn-pick-lore-clear").addEventListener("click",()=>{pickSelectedLoreIds=[];renderPickerLoreChips()});
+  F("pick-inc-example").addEventListener("change",updatePickerTokenMeter);
+  F("btn-pick-export-cur").addEventListener("click",ev=>{ev.stopPropagation();pickCharId&&openExportMenu(pickCharId,F("btn-pick-export-cur"))});
+  F("btn-pick-edit-cur").addEventListener("click",()=>{pickCharId&&openManager(pickCharId,"chars")});
   F("pick-search").addEventListener("input",renderPickerGrid);
   F("btn-pick-back").addEventListener("click",()=>{F("picker-step2").style.display="none";F("picker-step1").style.display="flex";renderPickerGrid()});
   F("btn-pick-back2").addEventListener("click",()=>{F("picker-step2").style.display="none";F("picker-step1").style.display="flex";renderPickerGrid()});
   F("btn-pick-gprev").addEventListener("click",()=>{let ch=mgrFindChar(pickCharId);if(ch&&ch.greetings&&ch.greetings.length>1){pickGreetIdx=(pickGreetIdx-1+ch.greetings.length)%ch.greetings.length;pickGreetEdited=!1;renderPickerGreeting()}});
   F("btn-pick-gnext").addEventListener("click",()=>{let ch=mgrFindChar(pickCharId);if(ch&&ch.greetings&&ch.greetings.length>1){pickGreetIdx=(pickGreetIdx+1)%ch.greetings.length;pickGreetEdited=!1;renderPickerGreeting()}});
-  F("btn-pick-gclear").addEventListener("click",()=>{pickGreetEdited=!0;F("pick-greet-default-pill").classList.remove("show");F("pick-greeting-text").value="";F("pick-greeting-text").focus()});
-  F("pick-greeting-text").addEventListener("input",()=>{pickGreetEdited=!0;F("pick-greet-default-pill").classList.remove("show")});
+  F("btn-pick-gclear").addEventListener("click",()=>{pickGreetEdited=!0;F("pick-greet-default-pill").classList.remove("show");F("pick-greeting-text").value="";updatePickerTokenMeter();F("pick-greeting-text").focus()});
+  F("pick-greeting-text").addEventListener("input",()=>{pickGreetEdited=!0;F("pick-greet-default-pill").classList.remove("show");updatePickerTokenMeter()});
   F("btn-pick-inject").addEventListener("click",handleInjectVolume1);
   F("btn-copy-fb-close").addEventListener("click",()=>F("copy-fallback-modal").classList.remove("open"));
   F("btn-copy-fb-select").addEventListener("click",()=>{let el=F("copy-fallback-text");el.focus();el.select();try{document.execCommand("copy");Ke("\u5DF2\u590D\u5236\u5230\u526A\u8D34\u677F")}catch{Ke("\u5DF2\u5168\u9009\uFF0C\u8BF7\u6309 Ctrl+C \u590D\u5236")}});
+  F("btn-lore-import").addEventListener("click",()=>F("lore-json-input").click());
+  F("lore-json-input").addEventListener("change",o=>{let f=o.target.files&&o.target.files[0];f&&handleLoreJsonImportFile(f);o.target.value=""});
   F("btn-add-char").addEventListener("click",()=>openManager());
   F("btn-mgr-close").addEventListener("click",closeManager);
   F("btn-modal-cancel").addEventListener("click",closeManager);
+  F("btn-lore-cancel").addEventListener("click",closeManager);
+  F("tab-mgr-chars").addEventListener("click",()=>switchMgrTab("chars"));
+  F("tab-mgr-lore").addEventListener("click",()=>switchMgrTab("lorebooks"));
+  F("btn-lore-new").addEventListener("click",()=>loadLoreIntoEditor(null));
+  F("lore-form").addEventListener("submit",handleSaveLorebook);
+  F("btn-lore-delete").addEventListener("click",handleDeleteLorebook);
+  F("inp-lore-content").addEventListener("input",updateLoreContentCounter);
   F("btn-mgr-new").addEventListener("click",()=>loadCharIntoEditor(null));
   F("char-form").addEventListener("submit",handleSaveCharacterCard);
   F("btn-mgr-delete").addEventListener("click",handleDeleteCharacterCard);
   F("btn-mgr-import-new").addEventListener("click",()=>{mgrJsonImportMode="new";F("mgr-json-input").click()});
   F("btn-mgr-import-overwrite").addEventListener("click",()=>{mgrJsonImportMode="overwrite";F("mgr-json-input").click()});
+  F("btn-mgr-export").addEventListener("click",ev=>{ev.stopPropagation();mgrSelectedId&&openExportMenu(mgrSelectedId,F("btn-mgr-export"))});
+  document.querySelectorAll("#export-menu .export-menu-item").forEach(item=>{
+    item.addEventListener("click",ev=>{
+      ev.stopPropagation();
+      let cid=exportMenuCharId,anchor=exportMenuAnchor,fmt=item.dataset.fmt||"json";
+      closeExportMenu();
+      cid&&handleExportCharacterCard(cid,fmt,anchor);
+    });
+  });
+  document.addEventListener("click",ev=>{
+    let m=F("export-menu");
+    if(m&&m.classList.contains("open")&&!m.contains(ev.target))closeExportMenu();
+  });
+  window.addEventListener("scroll",closeExportMenu,!0);
   F("mgr-json-input").addEventListener("change",o=>{let f=o.target.files&&o.target.files[0];f&&handleJsonImportFile(f);o.target.value=""});
   F("btn-upload-default").addEventListener("click",()=>{mgrUploadTarget="default_sprite";F("mgr-sprite-input").click()});
   F("btn-upload-avatar").addEventListener("click",()=>{mgrUploadTarget="avatar";F("mgr-sprite-input").click()});
@@ -2292,6 +3058,10 @@ function DT(){
   r.addEventListener("drop",o=>{if(mgrOpen||pickerOpen)return;o.preventDefault(),r.classList.remove("dragging");let n=o.dataTransfer&&o.dataTransfer.files&&o.dataTransfer.files[0];n&&Wz(n)});
   document.addEventListener("keydown",ev=>{
     if(ev.key!=="Escape")return;
+    if(F("export-menu").classList.contains("open")){
+      closeExportMenu();
+      return;
+    }
     if(F("copy-fallback-modal").classList.contains("open")){
       F("copy-fallback-modal").classList.remove("open");
       return;
