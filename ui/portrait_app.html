@@ -22,7 +22,7 @@
     user-select: none;
   }
   body.dragging::after {
-    content: "松开即可导入当前角色立绘";
+    content: attr(data-drag-hint);
     position: fixed;
     inset: 10px;
     border: 2px dashed var(--char-accent);
@@ -371,6 +371,36 @@
   body.global-surface #btn-pick-close1,
   body.global-surface #btn-pick-close2 {
     display: none;
+  }
+  .lang-pill {
+    display: none;
+    align-items: center;
+    gap: 2px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 99px;
+    border: 1px solid var(--color-border-primary, rgba(128,128,128,0.32));
+    background: color-mix(in srgb, var(--color-text-primary, #fff) 6%, transparent);
+    color: var(--color-text-tertiary, #848da1);
+    font-size: 11px;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  body.global-surface .lang-pill {
+    display: inline-flex;
+  }
+  .lang-pill:hover {
+    border-color: var(--char-accent);
+  }
+  .lang-pill .lang-opt.active {
+    color: var(--color-text-primary, #eceef4);
+    font-weight: 700;
+  }
+  .lang-pill .lang-sep {
+    opacity: 0.45;
+    margin: 0 1px;
   }
   .modal-backdrop.open {
     display: flex;
@@ -1247,26 +1277,26 @@
 </head>
 <body>
   <div class="toolbar">
-    <button id="btn-mode" title="切换自动识别 / 手动选角">自动</button>
-    <select id="sel-char" title="选择角色"></select>
-    <select id="sel-portrait" title="切换立绘/差分"></select>
-    <button id="btn-fit" title="切换全身 / 半身特写">全身</button>
+    <button id="btn-mode" data-i18n-title="tb_mode_tip" title="切换自动识别 / 手动选角">自动</button>
+    <select id="sel-char" data-i18n-title="tb_char_tip" title="选择角色"></select>
+    <select id="sel-portrait" data-i18n-title="tb_portrait_tip" title="切换立绘/差分"></select>
+    <button id="btn-fit" data-i18n-title="tb_fit_tip" title="切换全身 / 半身特写">全身</button>
     <span class="spacer"></span>
-    <button id="btn-pick-char" title="选择角色与开场白，生成第一卷六层 XML">选卡</button>
-    <button id="btn-add-char" title="角色卡管理（新建 / 编辑 / 导入酒馆 JSON）">角色</button>
-    <button id="btn-upload" class="icon-btn" title="导入立绘图片到当前角色" aria-label="导入立绘">
+    <button id="btn-pick-char" data-i18n="tb_pick" data-i18n-title="tb_pick_tip" title="选择角色与开场白，生成第一卷六层 XML">选卡</button>
+    <button id="btn-add-char" data-i18n="tb_manage" data-i18n-title="tb_manage_tip" title="角色卡管理（新建 / 编辑 / 导入酒馆卡）">角色</button>
+    <button id="btn-upload" class="icon-btn" data-i18n-title="tb_upload_tip" data-i18n-aria="tb_upload_aria" title="导入立绘图片到当前角色" aria-label="导入立绘">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
         <polyline points="17 8 12 3 7 8"/>
         <line x1="12" y1="3" x2="12" y2="15"/>
       </svg>
     </button>
-    <button id="btn-folder" class="icon-btn" title="打开本地立绘文件夹" aria-label="打开目录">
+    <button id="btn-folder" class="icon-btn" data-i18n-title="tb_folder_tip" data-i18n-aria="tb_folder_aria" title="打开本地立绘文件夹" aria-label="打开目录">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
       </svg>
     </button>
-    <button id="btn-clear-sel" style="display:none" title="清空当前立绘显示，退回无立绘待机页（不清除角色绑定）">清空</button>
+    <button id="btn-clear-sel" style="display:none" data-i18n="tb_clear" data-i18n-title="tb_clear_tip" title="清空当前立绘显示，退回无立绘待机页（不清除角色绑定）">清空</button>
   </div>
 
   <input id="file-input" type="file" accept="image/*" style="display:none" />
@@ -1276,10 +1306,10 @@
 
   <div id="standby-view">
     <div class="standby-dot">✦</div>
-    <div id="standby-title">新对话 / 普通对话</div>
-    <div id="standby-sub">选择角色生成第一卷六层 XML 开启角色扮演，或管理本地角色卡库。</div>
+    <div id="standby-title" data-i18n="standby_new_title">新对话 / 普通对话</div>
+    <div id="standby-sub" data-i18n="standby_new_sub">选择角色生成第一卷六层 XML 开启角色扮演，或管理本地角色卡库。</div>
     <div id="standby-primary" class="standby-primary-row"></div>
-    <div id="standby-quick-label" class="standby-quick-label" style="display:none">或临时手动预览立绘：</div>
+    <div id="standby-quick-label" class="standby-quick-label" style="display:none" data-i18n="standby_quick_label">或临时手动预览立绘：</div>
     <div id="standby-quick" class="btn-row"></div>
   </div>
 
@@ -1301,8 +1331,8 @@
       <div id="empty-char-title"></div>
       <div id="empty-char-hint"></div>
       <div class="btn-row">
-        <button id="btn-empty-upload" class="primary-btn">导入立绘图片</button>
-        <button id="btn-empty-folder" class="ghost-btn">打开立绘文件夹</button>
+        <button id="btn-empty-upload" class="primary-btn" data-i18n="empty_upload_btn">导入立绘图片</button>
+        <button id="btn-empty-folder" class="ghost-btn" data-i18n="empty_folder_btn">打开立绘文件夹</button>
       </div>
     </div>
   </div>
@@ -1310,26 +1340,27 @@
   <div id="picker-modal" class="modal-backdrop">
     <div id="picker-step1" class="pick-body">
       <div class="mgr-header">
-        <div class="mgr-header-title">选择角色开启对话</div>
-        <button type="button" id="btn-pick-refresh" class="mini-btn" title="刷新角色库与立绘列表">↻ 刷新</button>
-        <button type="button" id="btn-pick-import" class="mini-btn" title="导入酒馆 V2/V3 JSON 或 PNG 角色卡">导入卡</button>
-        <button type="button" id="btn-pick-lorebooks" class="mini-btn" title="管理可跨角色复用的聊天世界书">世界书</button>
-        <button type="button" id="btn-pick-manage" class="mini-btn">+ 角色管理</button>
-        <button type="button" id="btn-pick-close1" class="mini-btn" title="关闭">✕</button>
+        <div class="mgr-header-title" data-i18n="pick_title">选择角色开启对话</div>
+        <button type="button" id="btn-pick-refresh" class="mini-btn" data-i18n="pick_refresh" data-i18n-title="pick_refresh_tip" title="刷新角色库与立绘列表">↻ 刷新</button>
+        <button type="button" id="btn-pick-import" class="mini-btn" data-i18n="pick_import" data-i18n-title="pick_import_tip" title="导入酒馆 V2/V3 JSON 或 PNG 角色卡">导入卡</button>
+        <button type="button" id="btn-pick-lorebooks" class="mini-btn" data-i18n="pick_lorebooks" data-i18n-title="pick_lorebooks_tip" title="管理可跨角色复用的聊天世界书">世界书</button>
+        <button type="button" id="btn-pick-manage" class="mini-btn" data-i18n="pick_manage">+ 角色管理</button>
+        <button type="button" id="btn-lang-toggle" class="lang-pill" data-i18n-title="lang_toggle_tip" title="切换界面语言（仅影响按钮与提示，不改动角色卡或 XML 内容）"><span class="lang-opt active" data-lang="zh">中</span><span class="lang-sep">/</span><span class="lang-opt" data-lang="en">EN</span></button>
+        <button type="button" id="btn-pick-close1" class="mini-btn" data-i18n-title="close" title="关闭">✕</button>
       </div>
       <div class="pick-search-bar">
-        <input id="pick-search" type="text" placeholder="搜索角色名、别名或副标题..." />
+        <input id="pick-search" type="text" data-i18n-placeholder="pick_search_ph" placeholder="搜索角色名、别名或副标题..." />
       </div>
       <div id="pick-grid" class="pick-grid"></div>
     </div>
 
     <div id="picker-step2" class="pick-body" style="display:none">
       <div class="mgr-header">
-        <button type="button" id="btn-pick-back" class="mini-btn">‹ 返回</button>
-        <div class="mgr-header-title" id="pick-step2-title">选择开场白</div>
-        <button type="button" id="btn-pick-export-cur" class="mini-btn" title="导出为酒馆 PNG 角色卡或 JSON">导出 ▾</button>
-        <button type="button" id="btn-pick-edit-cur" class="mini-btn">编辑角色卡</button>
-        <button type="button" id="btn-pick-close2" class="mini-btn" title="关闭">✕</button>
+        <button type="button" id="btn-pick-back" class="mini-btn" data-i18n="back_btn">‹ 返回</button>
+        <div class="mgr-header-title" id="pick-step2-title" data-i18n="pick_step2_default">选择开场白</div>
+        <button type="button" id="btn-pick-export-cur" class="mini-btn" data-i18n="export_btn" data-i18n-title="export_btn_tip" title="导出为酒馆 PNG 角色卡或 JSON">导出 ▾</button>
+        <button type="button" id="btn-pick-edit-cur" class="mini-btn" data-i18n="edit_card_btn">编辑角色卡</button>
+        <button type="button" id="btn-pick-close2" class="mini-btn" data-i18n-title="close" title="关闭">✕</button>
       </div>
       <div class="pick-step2-scroll">
         <div class="pick-char-banner">
@@ -1343,13 +1374,13 @@
         <div class="mgr-section">
           <div class="mgr-grid-2">
             <div class="field">
-              <label for="pick-user-name">本次玩家称呼</label>
-              <input id="pick-user-name" type="text" placeholder="输入角色对你的称呼（留空默认“用户”）" />
+              <label for="pick-user-name" data-i18n="pick_user_label">本次玩家称呼</label>
+              <input id="pick-user-name" type="text" data-i18n-placeholder="user_name_ph" placeholder="输入角色对你的称呼（留空默认“用户”）" />
             </div>
             <div class="field" style="justify-content:flex-end">
               <label class="pick-check-row" id="pick-inc-example-wrap">
                 <input id="pick-inc-example" type="checkbox" checked />
-                <span>附带参考对话（写入 recent_dialogue）</span>
+                <span data-i18n="pick_inc_example">附带参考对话（写入 recent_dialogue）</span>
               </label>
             </div>
           </div>
@@ -1357,32 +1388,32 @@
 
         <div class="mgr-section">
           <div class="mgr-section-head">
-            <span class="mgr-section-title">本局聊天世界书（可选）</span>
+            <span class="mgr-section-title" data-i18n="pick_lore_title">本局聊天世界书（可选）</span>
             <div class="carousel-nav">
-              <span class="meta-count" id="pick-lore-count">未挂载</span>
-              <button type="button" id="btn-pick-lore-clear" class="mini-btn" style="display:none" title="清除本局已勾选的聊天世界书">清空已选</button>
-              <button type="button" id="btn-pick-lore-manage" class="mini-btn" title="新建或编辑聊天世界书">管理</button>
+              <span class="meta-count" id="pick-lore-count" data-i18n="pick_lore_none">未挂载</span>
+              <button type="button" id="btn-pick-lore-clear" class="mini-btn" style="display:none" data-i18n="pick_lore_clear" data-i18n-title="pick_lore_clear_tip" title="清除本局已勾选的聊天世界书">清空已选</button>
+              <button type="button" id="btn-pick-lore-manage" class="mini-btn" data-i18n="manage_btn" data-i18n-title="pick_lore_manage_tip" title="新建或编辑聊天世界书">管理</button>
             </div>
           </div>
           <div id="pick-lore-chips" class="pick-lore-chips"></div>
-          <div class="mgr-hint">独立存储、可跨角色多选叠加，开局一次性注入静态层（优先级高于角色常驻世界书），绝不修改角色卡本体。</div>
+          <div class="mgr-hint" data-i18n="pick_lore_hint">独立存储、可跨角色多选叠加，开局一次性注入静态层（优先级高于角色常驻世界书），绝不修改角色卡本体。</div>
         </div>
 
         <div class="mgr-section">
           <div class="carousel-bar">
             <div class="carousel-nav">
-              <span class="mgr-section-title">开场白轮盘</span>
-              <span class="default-pill" id="pick-greet-default-pill">默认</span>
+              <span class="mgr-section-title" data-i18n="greetings_title">开场白轮盘</span>
+              <span class="default-pill" id="pick-greet-default-pill" data-i18n="default_pill">默认</span>
             </div>
             <div class="carousel-nav">
-              <button type="button" id="btn-pick-gprev" class="mini-btn" title="上一条开场白">‹</button>
+              <button type="button" id="btn-pick-gprev" class="mini-btn" data-i18n-title="prev_greeting" title="上一条开场白">‹</button>
               <span class="meta-count" id="pick-greet-page">0 / 0</span>
-              <button type="button" id="btn-pick-gnext" class="mini-btn" title="下一条开场白">›</button>
-              <button type="button" id="btn-pick-gclear" class="mini-btn" title="清空文本框手写自定义开场白">清空手写</button>
+              <button type="button" id="btn-pick-gnext" class="mini-btn" data-i18n-title="next_greeting" title="下一条开场白">›</button>
+              <button type="button" id="btn-pick-gclear" class="mini-btn" data-i18n="pick_gclear" data-i18n-title="pick_gclear_tip" title="清空文本框手写自定义开场白">清空手写</button>
             </div>
           </div>
-          <textarea id="pick-greeting-text" rows="8" placeholder="可直接修改此开场白，或清空手写自定义开场白（留空则仅注入角色设定与世界书）..."></textarea>
-          <div class="mgr-hint" id="pick-xml-hint">只复制到剪贴板，绝不自动发送；粘贴（Ctrl+V）到输入框审阅后手动提交。</div>
+          <textarea id="pick-greeting-text" rows="8" data-i18n-placeholder="pick_greeting_ph" placeholder="可直接修改此开场白，或清空手写自定义开场白（留空则仅注入角色设定与世界书）..."></textarea>
+          <div class="mgr-hint" id="pick-xml-hint" data-i18n="pick_xml_hint">只复制到剪贴板，绝不自动发送；粘贴（Ctrl+V）到输入框审阅后手动提交。</div>
         </div>
       </div>
 
@@ -1393,14 +1424,14 @@
               <span id="pick-token-text">开局静态层预估 ~0 tokens</span>
               <span id="pick-token-zone" class="token-zone-pill">黄金区</span>
             </span>
-            <span class="token-cap">/ 24k 建议上限</span>
+            <span class="token-cap" data-i18n="token_cap">/ 24k 建议上限</span>
           </div>
           <div class="token-track"><div id="pick-token-fill"></div></div>
         </div>
         <div class="mgr-footer-actions">
-          <button type="button" id="btn-pick-back2" class="ghost-btn">返回选卡</button>
+          <button type="button" id="btn-pick-back2" class="ghost-btn" data-i18n="pick_back_cards">返回选卡</button>
           <span class="spacer"></span>
-          <button type="button" id="btn-pick-inject" class="primary-btn">注入提示词（复制 XML）</button>
+          <button type="button" id="btn-pick-inject" class="primary-btn" data-i18n="pick_inject_btn">注入提示词（复制 XML）</button>
         </div>
       </div>
     </div>
@@ -1409,14 +1440,14 @@
   <div id="copy-fallback-modal" class="modal-backdrop">
     <div class="copy-fallback-card">
       <div class="mgr-section-head">
-        <span class="mgr-section-title">剪贴板降级复制</span>
+        <span class="mgr-section-title" data-i18n="copy_fb_title">剪贴板降级复制</span>
         <button type="button" id="btn-copy-fb-close" class="mini-btn">✕</button>
       </div>
-      <div class="mgr-hint">当前环境限制了自动写剪贴板，请点「全选」后按 Ctrl+C 复制，再粘贴到主输入框审阅发送。</div>
+      <div class="mgr-hint" data-i18n="copy_fb_hint">当前环境限制了自动写剪贴板，请点「全选」后按 Ctrl+C 复制，再粘贴到主输入框审阅发送。</div>
       <textarea id="copy-fallback-text" readonly></textarea>
       <div class="mgr-footer-actions">
         <span class="spacer"></span>
-        <button type="button" id="btn-copy-fb-select" class="primary-btn">全选文本</button>
+        <button type="button" id="btn-copy-fb-select" class="primary-btn" data-i18n="copy_fb_select">全选文本</button>
       </div>
     </div>
   </div>
@@ -1424,98 +1455,98 @@
   <div id="char-modal" class="modal-backdrop">
     <div class="mgr-header">
       <div class="mgr-tabs" role="tablist">
-        <button type="button" id="tab-mgr-chars" class="mgr-tab-btn active" role="tab">角色卡</button>
+        <button type="button" id="tab-mgr-chars" class="mgr-tab-btn active" role="tab" data-i18n="tab_cards">角色卡</button>
         <button type="button" id="tab-mgr-lore" class="mgr-tab-btn" role="tab">聊天世界书</button>
       </div>
-      <div class="mgr-header-title" id="mgr-header-title">角色卡管理</div>
-      <button type="button" id="btn-mgr-import-new" class="mini-btn" title="从酒馆 V2/V3 JSON 或 PNG 导入为新角色">导入酒馆卡</button>
-      <button type="button" id="btn-lore-import" class="mini-btn" style="display:none" title="导入从酒馆手动导出的世界书 JSON（自动合并所有启用条目）">导入世界书 JSON</button>
-      <button type="button" id="btn-mgr-close" class="mini-btn" title="关闭管理面板">✕</button>
+      <div class="mgr-header-title" id="mgr-header-title" data-i18n="mgr_title">角色卡管理</div>
+      <button type="button" id="btn-mgr-import-new" class="mini-btn" data-i18n="mgr_import_card" data-i18n-title="mgr_import_card_tip" title="从酒馆 V2/V3 JSON 或 PNG 导入为新角色">导入酒馆卡</button>
+      <button type="button" id="btn-lore-import" class="mini-btn" style="display:none" data-i18n="lore_import_btn" data-i18n-title="lore_import_tip" title="导入从酒馆手动导出的世界书 JSON（自动合并所有启用条目）">导入世界书 JSON</button>
+      <button type="button" id="btn-mgr-close" class="mini-btn" data-i18n-title="close_mgr" title="关闭管理面板">✕</button>
     </div>
     <div class="mgr-body" id="mgr-char-body">
       <aside class="mgr-sidebar">
-        <button type="button" id="btn-mgr-new" class="primary-btn" style="padding:6px 10px;font-size:11px;white-space:nowrap">+ 新建角色</button>
+        <button type="button" id="btn-mgr-new" class="primary-btn" style="padding:6px 10px;font-size:11px;white-space:nowrap" data-i18n="mgr_new_char">+ 新建角色</button>
         <div id="mgr-char-list"></div>
       </aside>
       <form id="char-form" class="mgr-form">
         <div class="mgr-scroll">
           <div class="mgr-section">
             <div class="mgr-section-head">
-              <span class="mgr-section-title">基础档案</span>
-              <span class="meta-count" id="mgr-card-id-badge">新建</span>
+              <span class="mgr-section-title" data-i18n="sec_profile">基础档案</span>
+              <span class="meta-count" id="mgr-card-id-badge" data-i18n="badge_new">新建</span>
             </div>
             <div class="mgr-grid-2">
               <div class="field">
-                <label for="inp-name">角色简称（必填）</label>
-                <input id="inp-name" type="text" placeholder="输入角色常用简称" required />
+                <label for="inp-name" data-i18n="lbl_name">角色简称（必填）</label>
+                <input id="inp-name" type="text" data-i18n-placeholder="ph_name" placeholder="输入角色常用简称" required />
               </div>
               <div class="field">
-                <label for="inp-fullname">角色全名</label>
-                <input id="inp-fullname" type="text" placeholder="输入角色完整姓名（可选）" />
+                <label for="inp-fullname" data-i18n="lbl_fullname">角色全名</label>
+                <input id="inp-fullname" type="text" data-i18n-placeholder="ph_fullname" placeholder="输入角色完整姓名（可选）" />
               </div>
               <div class="field">
-                <label for="inp-default-user">默认玩家名称</label>
-                <input id="inp-default-user" type="text" placeholder="输入角色对你的称呼（留空默认“用户”）" />
+                <label for="inp-default-user" data-i18n="lbl_default_user">默认玩家名称</label>
+                <input id="inp-default-user" type="text" data-i18n-placeholder="user_name_ph" placeholder="输入角色对你的称呼（留空默认“用户”）" />
               </div>
               <div class="field">
-                <label for="inp-subtitle">名牌副标题</label>
-                <input id="inp-subtitle" type="text" placeholder="例如：身份、所属组织或常驻地点（可选）" />
+                <label for="inp-subtitle" data-i18n="lbl_subtitle">名牌副标题</label>
+                <input id="inp-subtitle" type="text" data-i18n-placeholder="ph_subtitle" placeholder="例如：身份、所属组织或常驻地点（可选）" />
               </div>
             </div>
             <div class="field">
-              <label for="inp-aliases">识别别名（逗号分隔）</label>
-              <input id="inp-aliases" type="text" placeholder="输入角色的简称、外号或外文名，用逗号分隔" />
+              <label for="inp-aliases" data-i18n="lbl_aliases">识别别名（逗号分隔）</label>
+              <input id="inp-aliases" type="text" data-i18n-placeholder="ph_aliases" placeholder="输入角色的简称、外号或外文名，用逗号分隔" />
             </div>
             <div class="field">
-              <label for="inp-extradir">外挂立绘目录（可选，多目录用逗号分隔）</label>
+              <label for="inp-extradir" data-i18n="lbl_extradir">外挂立绘目录（可选，多目录用逗号分隔）</label>
               <div class="mgr-row-inline">
-                <input id="inp-extradir" type="text" placeholder="输入本地立绘文件夹路径（可选）" />
-                <button type="button" id="btn-mgr-open-folder" class="mini-btn">打开目录</button>
+                <input id="inp-extradir" type="text" data-i18n-placeholder="ph_extradir" placeholder="输入本地立绘文件夹路径（可选）" />
+                <button type="button" id="btn-mgr-open-folder" class="mini-btn" data-i18n="open_folder_btn">打开目录</button>
               </div>
             </div>
             <div class="field">
-              <label>主题色</label>
+              <label data-i18n="lbl_accent">主题色</label>
               <div class="swatches">
-                <button type="button" class="swatch" data-color="#e879a0" style="background:#e879a0" title="樱花粉"></button>
-                <button type="button" class="swatch" data-color="#60a5fa" style="background:#60a5fa" title="冰蓝"></button>
-                <button type="button" class="swatch active" data-color="#a78bfa" style="background:#a78bfa" title="紫罗兰"></button>
-                <button type="button" class="swatch" data-color="#34d399" style="background:#34d399" title="薄荷绿"></button>
-                <button type="button" class="swatch" data-color="#fbbf24" style="background:#fbbf24" title="暖琥珀"></button>
+                <button type="button" class="swatch" data-color="#e879a0" style="background:#e879a0" data-i18n-title="color_pink" title="樱花粉"></button>
+                <button type="button" class="swatch" data-color="#60a5fa" style="background:#60a5fa" data-i18n-title="color_blue" title="冰蓝"></button>
+                <button type="button" class="swatch active" data-color="#a78bfa" style="background:#a78bfa" data-i18n-title="color_violet" title="紫罗兰"></button>
+                <button type="button" class="swatch" data-color="#34d399" style="background:#34d399" data-i18n-title="color_mint" title="薄荷绿"></button>
+                <button type="button" class="swatch" data-color="#fbbf24" style="background:#fbbf24" data-i18n-title="color_amber" title="暖琥珀"></button>
               </div>
             </div>
           </div>
 
           <div class="mgr-section">
             <div class="mgr-section-head">
-              <span class="mgr-section-title">默认立绘 &amp; 卡片头像</span>
+              <span class="mgr-section-title" data-i18n="sec_sprites">默认立绘 &amp; 卡片头像</span>
               <span class="meta-count" id="mgr-sprite-count">0 张立绘</span>
             </div>
             <div class="sprite-cards">
               <div class="sprite-card">
                 <div class="sprite-card-top">
                   <div class="sprite-preview">
-                    <img id="prev-default-img" alt="默认立绘预览" />
-                    <span id="prev-default-ph">无图</span>
+                    <img id="prev-default-img" alt="Default Portrait Preview" />
+                    <span id="prev-default-ph" data-i18n="ph_none">无图</span>
                   </div>
                   <div class="sprite-card-info">
-                    <span class="sprite-card-label">默认立绘</span>
-                    <button type="button" id="btn-upload-default" class="mini-btn">上传并设默认</button>
+                    <span class="sprite-card-label" data-i18n="lbl_default_sprite">默认立绘</span>
+                    <button type="button" id="btn-upload-default" class="mini-btn" data-i18n="btn_upload_default">上传并设默认</button>
                   </div>
                 </div>
-                <select id="sel-default-sprite" title="从角色立绘目录选择默认立绘"></select>
+                <select id="sel-default-sprite" data-i18n-title="sel_default_tip" title="从角色立绘目录选择默认立绘"></select>
               </div>
               <div class="sprite-card">
                 <div class="sprite-card-top">
                   <div class="sprite-preview avatar-box">
-                    <img id="prev-avatar-img" alt="头像预览" />
-                    <span id="prev-avatar-ph">跟随</span>
+                    <img id="prev-avatar-img" alt="Avatar Preview" />
+                    <span id="prev-avatar-ph" data-i18n="ph_follow">跟随</span>
                   </div>
                   <div class="sprite-card-info">
-                    <span class="sprite-card-label">卡片头像</span>
-                    <button type="button" id="btn-upload-avatar" class="mini-btn">上传并设头像</button>
+                    <span class="sprite-card-label" data-i18n="lbl_avatar">卡片头像</span>
+                    <button type="button" id="btn-upload-avatar" class="mini-btn" data-i18n="btn_upload_avatar">上传并设头像</button>
                   </div>
                 </div>
-                <select id="sel-avatar-sprite" title="选择选卡缩略头像（留空跟随默认立绘）"></select>
+                <select id="sel-avatar-sprite" data-i18n-title="sel_avatar_tip" title="选择选卡缩略头像（留空跟随默认立绘）"></select>
               </div>
             </div>
             <div class="mgr-hint" id="mgr-sprite-hint"></div>
@@ -1523,46 +1554,46 @@
 
           <div class="mgr-section">
             <div class="mgr-section-head">
-              <span class="mgr-section-title">角色设定</span>
+              <span class="mgr-section-title" data-i18n="sec_desc">角色设定</span>
               <span class="meta-count" id="cnt-desc">0 字</span>
             </div>
-            <textarea id="inp-desc" rows="6" placeholder="填写角色核心设定、性格、外貌、语言风格与背景（对应 Chara Card V2 data.description）..."></textarea>
+            <textarea id="inp-desc" rows="6" data-i18n-placeholder="ph_desc" placeholder="填写角色核心设定、性格、外貌、语言风格与背景（对应 Chara Card V2 data.description）..."></textarea>
           </div>
 
           <div class="mgr-section">
             <div class="mgr-section-head">
-              <span class="mgr-section-title">角色世界书</span>
+              <span class="mgr-section-title" data-i18n="sec_wb">角色世界书</span>
               <span class="meta-count" id="cnt-wb">0 字</span>
             </div>
-            <textarea id="inp-wb" rows="5" placeholder="常驻世界观、地点与背景设定（落盘存为单条常驻 character_book）..."></textarea>
+            <textarea id="inp-wb" rows="5" data-i18n-placeholder="ph_wb" placeholder="常驻世界观、地点与背景设定（落盘存为单条常驻 character_book）..."></textarea>
           </div>
 
           <div class="mgr-section">
             <div class="mgr-section-head">
-              <span class="mgr-section-title">参考对话</span>
+              <span class="mgr-section-title" data-i18n="sec_example">参考对话</span>
               <span class="meta-count" id="cnt-example">0 字</span>
             </div>
-            <textarea id="inp-example" rows="4" placeholder="参考对话示例（新开局时作为语气与排版锚点拼入 recent_dialogue，对应 data.mes_example）..."></textarea>
+            <textarea id="inp-example" rows="4" data-i18n-placeholder="ph_example" placeholder="参考对话示例（新开局时作为语气与排版锚点拼入 recent_dialogue，对应 data.mes_example）..."></textarea>
           </div>
 
           <div class="mgr-section">
             <div class="carousel-bar">
               <div class="carousel-nav">
-                <span class="mgr-section-title">开场白轮盘</span>
-                <span class="default-pill" id="mgr-greet-default-pill">默认</span>
+                <span class="mgr-section-title" data-i18n="greetings_title">开场白轮盘</span>
+                <span class="default-pill" id="mgr-greet-default-pill" data-i18n="default_pill">默认</span>
               </div>
               <div class="carousel-nav">
-                <button type="button" id="btn-greet-prev" class="mini-btn" title="上一条开场白">‹</button>
+                <button type="button" id="btn-greet-prev" class="mini-btn" data-i18n-title="prev_greeting" title="上一条开场白">‹</button>
                 <span class="meta-count" id="mgr-greet-page">0 / 0</span>
-                <button type="button" id="btn-greet-next" class="mini-btn" title="下一条开场白">›</button>
+                <button type="button" id="btn-greet-next" class="mini-btn" data-i18n-title="next_greeting" title="下一条开场白">›</button>
               </div>
             </div>
             <div class="carousel-actions">
-              <button type="button" id="btn-greet-add" class="mini-btn">+ 新增开场白</button>
-              <button type="button" id="btn-greet-set-default" class="mini-btn">设为默认</button>
-              <button type="button" id="btn-greet-del" class="mini-btn">删除当前条</button>
+              <button type="button" id="btn-greet-add" class="mini-btn" data-i18n="greet_add">+ 新增开场白</button>
+              <button type="button" id="btn-greet-set-default" class="mini-btn" data-i18n="greet_set_default">设为默认</button>
+              <button type="button" id="btn-greet-del" class="mini-btn" data-i18n="greet_del">删除当前条</button>
             </div>
-            <textarea id="inp-greeting" rows="5" placeholder="在此编辑当前开场白；第 1 条为默认开场白（first_mes），其余存为 alternate_greetings..."></textarea>
+            <textarea id="inp-greeting" rows="5" data-i18n-placeholder="ph_greeting" placeholder="在此编辑当前开场白；第 1 条为默认开场白（first_mes），其余存为 alternate_greetings..."></textarea>
           </div>
         </div>
 
@@ -1573,16 +1604,16 @@
                 <span id="mgr-token-text">静态层预估 ~0 tokens</span>
                 <span id="mgr-token-zone" class="token-zone-pill">黄金区</span>
               </span>
-              <span class="token-cap">/ 24k 建议上限</span>
+              <span class="token-cap" data-i18n="token_cap">/ 24k 建议上限</span>
             </div>
             <div class="token-track"><div id="mgr-token-fill"></div></div>
           </div>
           <div class="mgr-footer-actions">
-            <button type="button" id="btn-mgr-delete" class="danger-btn" title="仅删除角色卡 JSON，不删除立绘图片">删除</button>
-            <button type="button" id="btn-mgr-import-overwrite" class="ghost-btn" title="导入酒馆 JSON 或 PNG 并合并到当前角色（保留立绘目录）">导入覆盖</button>
-            <button type="button" id="btn-mgr-export" class="ghost-btn" title="导出为酒馆 PNG 角色卡或 JSON（世界书保留单条）">导出 ▾</button>
+            <button type="button" id="btn-mgr-delete" class="danger-btn" data-i18n="delete_btn" data-i18n-title="mgr_delete_tip" title="仅删除角色卡 JSON，不删除立绘图片">删除</button>
+            <button type="button" id="btn-mgr-import-overwrite" class="ghost-btn" data-i18n="mgr_import_overwrite" data-i18n-title="mgr_import_overwrite_tip" title="导入酒馆 JSON 或 PNG 并合并到当前角色（保留立绘目录）">导入覆盖</button>
+            <button type="button" id="btn-mgr-export" class="ghost-btn" data-i18n="export_btn" data-i18n-title="mgr_export_tip" title="导出为酒馆 PNG 角色卡或 JSON（世界书保留单条）">导出 ▾</button>
             <span class="spacer"></span>
-            <button type="button" id="btn-modal-cancel" class="ghost-btn">关闭</button>
+            <button type="button" id="btn-modal-cancel" class="ghost-btn" data-i18n="close">关闭</button>
             <button type="submit" id="btn-modal-submit" class="primary-btn">保存角色卡</button>
           </div>
         </div>
@@ -1590,41 +1621,41 @@
     </div>
     <div class="mgr-body" id="mgr-lore-body" style="display:none">
       <aside class="mgr-sidebar">
-        <button type="button" id="btn-lore-new" class="primary-btn" style="padding:6px 10px;font-size:11px;white-space:nowrap">+ 新建世界书</button>
+        <button type="button" id="btn-lore-new" class="primary-btn" style="padding:6px 10px;font-size:11px;white-space:nowrap" data-i18n="lore_new_btn">+ 新建世界书</button>
         <div id="mgr-lore-list"></div>
       </aside>
       <form id="lore-form" class="mgr-form">
         <div class="mgr-scroll">
           <div class="mgr-section">
             <div class="mgr-section-head">
-              <span class="mgr-section-title">聊天世界书档案</span>
-              <span class="meta-count" id="lore-id-badge">新建</span>
+              <span class="mgr-section-title" data-i18n="sec_lore_profile">聊天世界书档案</span>
+              <span class="meta-count" id="lore-id-badge" data-i18n="badge_new">新建</span>
             </div>
             <div class="mgr-grid-2">
               <div class="field">
-                <label for="inp-lore-title">世界书标题（必填）</label>
-                <input id="inp-lore-title" type="text" placeholder="例如：海边温泉合宿、学园祭 AU" required />
+                <label for="inp-lore-title" data-i18n="lbl_lore_title">世界书标题（必填）</label>
+                <input id="inp-lore-title" type="text" data-i18n-placeholder="ph_lore_title" placeholder="例如：海边温泉合宿、学园祭 AU" required />
               </div>
               <div class="field">
-                <label for="inp-lore-tags">标签（逗号分隔，可选）</label>
-                <input id="inp-lore-tags" type="text" placeholder="例如：AU, 旅行, 规则" />
+                <label for="inp-lore-tags" data-i18n="lbl_lore_tags">标签（逗号分隔，可选）</label>
+                <input id="inp-lore-tags" type="text" data-i18n-placeholder="ph_lore_tags" placeholder="例如：AU, 旅行, 规则" />
               </div>
             </div>
           </div>
           <div class="mgr-section">
             <div class="mgr-section-head">
-              <span class="mgr-section-title">世界书正文</span>
+              <span class="mgr-section-title" data-i18n="sec_lore_content">世界书正文</span>
               <span class="meta-count" id="cnt-lore-content">0 字 · ~0 tok</span>
             </div>
-            <textarea id="inp-lore-content" rows="14" placeholder="填写本局共享世界观、地点、事件背景或专属规则；开局时一次性静态注入 <chat_lorebook priority=&quot;override&quot;> 块，不修改角色卡本体..."></textarea>
-            <div class="mgr-hint">独立保存于 chat_lorebooks/&lt;id&gt;.json；正文仅在打开编辑或开局拼装时按需懒加载，不占用侧边栏初始化体积。</div>
+            <textarea id="inp-lore-content" rows="14" data-i18n-placeholder="ph_lore_content" placeholder="填写本局共享世界观、地点、事件背景或专属规则；开局时一次性静态注入 <chat_lorebook priority=&quot;override&quot;> 块，不修改角色卡本体..."></textarea>
+            <div class="mgr-hint" data-i18n="lore_storage_hint">独立保存于 chat_lorebooks/&lt;id&gt;.json；正文仅在打开编辑或开局拼装时按需懒加载，不占用侧边栏初始化体积。</div>
           </div>
         </div>
         <div class="mgr-footer">
           <div class="mgr-footer-actions">
-            <button type="button" id="btn-lore-delete" class="danger-btn" title="删除此聊天世界书（已有对话绑定会自动安全跳过）">删除</button>
+            <button type="button" id="btn-lore-delete" class="danger-btn" data-i18n="delete_btn" data-i18n-title="lore_delete_tip" title="删除此聊天世界书（已有对话绑定会自动安全跳过）">删除</button>
             <span class="spacer"></span>
-            <button type="button" id="btn-lore-cancel" class="ghost-btn">关闭</button>
+            <button type="button" id="btn-lore-cancel" class="ghost-btn" data-i18n="close">关闭</button>
             <button type="submit" id="btn-lore-submit" class="primary-btn">保存世界书</button>
           </div>
         </div>
@@ -1634,12 +1665,12 @@
 
   <div id="export-menu" class="export-menu" role="menu">
     <button type="button" class="export-menu-item" data-fmt="png">
-      <span class="export-menu-title">导出 PNG 角色卡</span>
-      <span class="export-menu-sub">酒馆卡面图 · 含单条世界书</span>
+      <span class="export-menu-title" data-i18n="exp_png_title">导出 PNG 角色卡</span>
+      <span class="export-menu-sub" data-i18n="exp_png_sub">酒馆卡面图 · 含单条世界书</span>
     </button>
     <button type="button" class="export-menu-item" data-fmt="json">
-      <span class="export-menu-title">导出 JSON</span>
-      <span class="export-menu-sub">酒馆 V3 标准结构</span>
+      <span class="export-menu-title" data-i18n="exp_json_title">导出 JSON</span>
+      <span class="export-menu-sub" data-i18n="exp_json_sub">酒馆 V3 标准结构</span>
     </button>
   </div>
 
@@ -1800,6 +1831,590 @@ function scheduleLayout(){
   layoutRaf||(layoutRaf=requestAnimationFrame(()=>{layoutRaf=0,updateStageLayout()}))
 }
 function Ke(e){let t=F("toast");t&&(t.textContent=e,t.classList.add("show"),clearTimeout(Bz),Bz=setTimeout(()=>t.classList.remove("show"),2600))}
+var curLang="zh",I18N={
+  zh:{
+    doc_title:"RP 立绘看板",
+    drag_drop_hint:"松开即可导入当前角色立绘",
+    tb_mode_auto:"自动",
+    tb_mode_manual:"手动",
+    tb_mode_tip:"切换自动识别 / 手动选角",
+    tb_char_tip:"选择角色",
+    tb_portrait_tip:"切换立绘/差分",
+    tb_fit_full:"全身",
+    tb_fit_close:"特写",
+    tb_fit_tip:"切换全身 / 半身特写",
+    tb_pick:"选卡",
+    tb_pick_tip:"选择角色与开场白，生成第一卷六层 XML",
+    tb_manage:"角色",
+    tb_manage_tip:"角色卡管理（新建 / 编辑 / 导入酒馆卡）",
+    tb_upload_tip:"导入立绘图片到当前角色",
+    tb_upload_aria:"导入立绘",
+    tb_folder_tip:"打开本地立绘文件夹",
+    tb_folder_aria:"打开目录",
+    tb_clear:"清空",
+    tb_clear_tip:"清空当前立绘显示，退回无立绘待机页（不清除角色绑定）",
+    standby_new_title:"新对话 / 普通对话",
+    standby_new_sub:"点击「选择角色」拼装第一卷六层 XML 开启角色扮演，或管理本地角色卡库。",
+    standby_cleared_title:"已清空当前立绘显示",
+    standby_cleared_sub:"对话与角色的绑定已保留，可一键恢复自动识别，或重新选择角色。",
+    standby_restore_btn:"恢复自动识别",
+    standby_unmatched_title:"检测到 RP 对话，但角色不在库中",
+    standby_unmatched_sub:"可点击下方「角色管理」添加或导入角色卡，或点「选择角色」重新开局。",
+    standby_pick_btn:"选择角色",
+    standby_mgr_btn:"角色管理",
+    standby_quick_label:"或临时手动预览立绘：",
+    sub_preview:"预览态 · 请 Ctrl+V 粘贴并发送首条消息",
+    sub_bound_override:"已绑定 · 单对话立绘",
+    sub_bound:"已绑定对话",
+    sub_auto:"自动匹配",
+    sub_manual:"手动模式",
+    empty_hint_preview:"已复制 {name} 的第一卷六层 XML（该角色暂无立绘，可拖入图片或直接 Ctrl+V 开聊）。",
+    empty_hint_normal:"把 {name} 的立绘（PNG / WebP / JPG / JFIF / GIF）直接拖到这里，或点击下方按钮打开立绘文件夹放入。",
+    empty_upload_btn:"导入立绘图片",
+    empty_folder_btn:"打开立绘文件夹",
+    pick_title:"选择角色开启对话",
+    pick_refresh:"↻ 刷新",
+    pick_refreshing:"刷新中...",
+    pick_refresh_tip:"刷新角色库与立绘列表",
+    pick_import:"导入卡",
+    pick_import_tip:"导入酒馆 V2/V3 JSON 或 PNG 角色卡",
+    pick_lorebooks:"世界书",
+    pick_lorebooks_tip:"管理可跨角色复用的聊天世界书",
+    pick_manage:"+ 角色管理",
+    lang_toggle_tip:"切换界面语言（仅影响按钮与提示，不改动角色卡或 XML 内容）",
+    close:"关闭",
+    pick_search_ph:"搜索角色名、别名或副标题...",
+    pick_empty_nomatch:"没有匹配的角色",
+    pick_empty_lib:"角色库为空，先新建或导入一张角色卡吧。",
+    pick_empty_add:"+ 新建 / 导入角色",
+    pick_card_export_tip:"导出角色卡（PNG / JSON）",
+    pick_card_edit_tip:"编辑角色卡",
+    pick_card_sub_card:"{g}开场·~{tok}t",
+    pick_card_sub_nocard:"未填设定",
+    back_btn:"‹ 返回",
+    pick_step2_default:"选择开场白",
+    pick_step2_title:"{name} · 选择开场白",
+    export_btn:"导出 ▾",
+    export_btn_tip:"导出为酒馆 PNG 角色卡或 JSON",
+    edit_card_btn:"编辑角色卡",
+    banner_has_wb:"含世界书",
+    banner_has_desc:"含角色设定",
+    banner_has_ex:"含参考对话",
+    banner_static_tok:"静态层 ~{tok} tok",
+    pick_user_label:"本次玩家称呼",
+    user_name_ph:"输入角色对你的称呼（留空默认“用户”）",
+    pick_inc_example:"附带参考对话（写入 recent_dialogue）",
+    pick_lore_title:"本局聊天世界书（可选）",
+    pick_lore_none:"未挂载",
+    pick_lore_selected:"已选 {n} 本 · +~{tok} tok",
+    pick_lore_clear:"清空已选",
+    pick_lore_clear_tip:"清除本局已勾选的聊天世界书",
+    manage_btn:"管理",
+    pick_lore_manage_tip:"新建或编辑聊天世界书",
+    pick_lore_empty:"暂无聊天世界书，点右上角「管理」即可新建可复用的对话专属世界书。",
+    pick_lore_hint:"独立存储、可跨角色多选叠加，开局一次性注入静态层（优先级高于角色常驻世界书），绝不修改角色卡本体。",
+    greetings_title:"开场白轮盘",
+    default_pill:"默认",
+    prev_greeting:"上一条开场白",
+    next_greeting:"下一条开场白",
+    pick_gclear:"清空手写",
+    pick_gclear_tip:"清空文本框手写自定义开场白",
+    pick_greeting_ph:"可直接修改此开场白，或清空手写自定义开场白（留空则仅注入角色设定与世界书）...",
+    pick_xml_hint:"只复制到剪贴板，绝不自动发送；粘贴（Ctrl+V）到输入框审阅后手动提交。",
+    token_cap:"/ 24k 建议上限",
+    pick_back_cards:"返回选卡",
+    pick_inject_btn:"注入提示词（复制 XML）",
+    copy_fb_title:"剪贴板降级复制",
+    copy_fb_hint:"当前环境限制了自动写剪贴板，请点「全选」后按 Ctrl+C 复制，再粘贴到主输入框审阅发送。",
+    copy_fb_select:"全选文本",
+    tab_cards:"角色卡",
+    tab_lorebooks:"聊天世界书",
+    tab_lorebooks_n:"聊天世界书 ({n})",
+    mgr_title:"角色卡管理",
+    mgr_title_new:"角色卡管理 · 新建角色",
+    mgr_title_char:"角色卡管理 · {name}",
+    mgr_import_card:"导入酒馆卡",
+    mgr_import_card_tip:"从酒馆 V2/V3 JSON 或 PNG 导入为新角色",
+    lore_import_btn:"导入世界书 JSON",
+    lore_import_tip:"导入从酒馆手动导出的世界书 JSON（自动合并所有启用条目）",
+    close_mgr:"关闭管理面板",
+    mgr_new_char:"+ 新建角色",
+    sec_profile:"基础档案",
+    badge_new:"新建",
+    lbl_name:"角色简称（必填）",
+    ph_name:"输入角色常用简称",
+    lbl_fullname:"角色全名",
+    ph_fullname:"输入角色完整姓名（可选）",
+    lbl_default_user:"默认玩家名称",
+    lbl_subtitle:"名牌副标题",
+    ph_subtitle:"例如：身份、所属组织或常驻地点（可选）",
+    lbl_aliases:"识别别名（逗号分隔）",
+    ph_aliases:"输入角色的简称、外号或外文名，用逗号分隔",
+    lbl_extradir:"外挂立绘目录（可选，多目录用逗号分隔）",
+    ph_extradir:"输入本地立绘文件夹路径（可选）",
+    open_folder_btn:"打开目录",
+    lbl_accent:"主题色",
+    color_pink:"樱花粉",
+    color_blue:"冰蓝",
+    color_violet:"紫罗兰",
+    color_mint:"薄荷绿",
+    color_amber:"暖琥珀",
+    sec_sprites:"默认立绘 & 卡片头像",
+    sprite_count:"{n} 张立绘",
+    unsaved:"未保存",
+    ph_none:"无图",
+    lbl_default_sprite:"默认立绘",
+    btn_upload_default:"上传并设默认",
+    sel_default_tip:"从角色立绘目录选择默认立绘",
+    opt_auto_first:"（自动使用首张立绘）",
+    ph_follow:"跟随",
+    lbl_avatar:"卡片头像",
+    btn_upload_avatar:"上传并设头像",
+    sel_avatar_tip:"选择选卡缩略头像（留空跟随默认立绘）",
+    opt_follow_default:"（跟随默认立绘）",
+    sprite_hint_new:"先保存角色卡，即可上传或点选默认立绘与头像。",
+    sprite_hint_edit:"可直接从下拉框点选已有立绘，或上传本地图片自动存入角色立绘目录。",
+    sec_desc:"角色设定",
+    ph_desc:"填写角色核心设定、性格、外貌、语言风格与背景（对应 Chara Card V2 data.description）...",
+    sec_wb:"角色世界书",
+    ph_wb:"常驻世界观、地点与背景设定（落盘存为单条常驻 character_book）...",
+    sec_example:"参考对话",
+    ph_example:"参考对话示例（新开局时作为语气与排版锚点拼入 recent_dialogue，对应 data.mes_example）...",
+    greet_add:"+ 新增开场白",
+    greet_set_default:"设为默认",
+    greet_del:"删除当前条",
+    ph_greeting:"在此编辑当前开场白；第 1 条为默认开场白（first_mes），其余存为 alternate_greetings...",
+    delete_btn:"删除",
+    delete_confirm:"确认删除？",
+    mgr_delete_tip:"仅删除角色卡 JSON，不删除立绘图片",
+    mgr_import_overwrite:"导入覆盖",
+    mgr_import_overwrite_tip:"导入酒馆 JSON 或 PNG 并合并到当前角色（保留立绘目录）",
+    mgr_export_tip:"导出为酒馆 PNG 角色卡或 JSON（世界书保留单条）",
+    btn_create_card:"创建角色卡",
+    btn_save_card:"保存角色卡",
+    sidebar_card_meta:"卡·{g}开场·{p}图",
+    sidebar_img_meta:"{p} 张立绘",
+    lore_new_btn:"+ 新建世界书",
+    lore_empty:"暂无聊天世界书",
+    lore_title_new:"聊天世界书 · 新建",
+    lore_title_edit:"聊天世界书 · {title}",
+    lore_loading:"正在按需加载正文...",
+    sec_lore_profile:"聊天世界书档案",
+    lbl_lore_title:"世界书标题（必填）",
+    ph_lore_title:"例如：海边温泉合宿、学园祭 AU",
+    lbl_lore_tags:"标签（逗号分隔，可选）",
+    ph_lore_tags:"例如：AU, 旅行, 规则",
+    sec_lore_content:"世界书正文",
+    ph_lore_content:"填写本局共享世界观、地点、事件背景或专属规则；开局时一次性静态注入 <chat_lorebook priority=\"override\"> 块，不修改角色卡本体...",
+    lore_storage_hint:"独立保存于 chat_lorebooks/<id>.json；正文仅在打开编辑或开局拼装时按需懒加载，不占用侧边栏初始化体积。",
+    lore_delete_tip:"删除此聊天世界书（已有对话绑定会自动安全跳过）",
+    btn_create_lore:"创建世界书",
+    btn_save_lore:"保存世界书",
+    exp_png_title:"导出 PNG 角色卡",
+    exp_png_sub:"酒馆卡面图 · 含单条世界书",
+    exp_json_title:"导出 JSON",
+    exp_json_sub:"酒馆 V3 标准结构",
+    meter_static_prefix:"静态层预估",
+    meter_launch_prefix:"开局静态预估",
+    meter_detail:"角色设定 ~{d} + 角色世界书 ~{w} + 聊天世界书 ~{c} + 当前开场白 ~{g}",
+    meter_detail_ex:" + 参考对话 ~{e}",
+    zone_high:"预警区",
+    zone_high_tip:"预警区（20k ~ 24k+）：静态层加上底座开局即直奔 35k~40k，容易出现“设定稀释”且提前触发压缩重开。",
+    zone_heavy:"偏重区",
+    zone_heavy_tip:"偏重区（12k ~ 20k）：常驻世界观或参考对话较厚重；依然可用，建议检查是否有重复描写或过细流水账。",
+    zone_optimal:"黄金区",
+    zone_optimal_tip:"黄金区（0 ~ 12k）：开局极轻，模型对设定细节注意力最集中，单卷能聊的轮数最长。",
+    char_tok_count:"{n} 字 · ~{tok} tok",
+    toast_load_portrait_fail:"读取立绘失败",
+    toast_switch_portrait_fail:"切换立绘失败",
+    toast_switch_portrait_ok:"已为当前对话切换立绘（不影响默认立绘）",
+    toast_save_prefs_fail:"保存设置失败",
+    toast_pick_img_type:"请选择图片文件（PNG/WebP/JPG/GIF）",
+    toast_lib_empty:"角色库为空",
+    toast_importing:"正在导入 {name}...",
+    toast_import_fail:"导入失败",
+    toast_imported_portrait:"已导入 {char} 立绘：{file}",
+    toast_import_portrait_fail:"导入立绘失败",
+    toast_lore_load_fail:"加载世界书正文失败",
+    toast_lore_title_req:"请输入世界书标题",
+    toast_lore_save_fail:"保存世界书失败",
+    toast_lore_saved:"已保存世界书：{title}",
+    toast_lore_del_fail:"删除世界书失败",
+    toast_lore_deleted:"已删除聊天世界书",
+    toast_lore_import_fail:"导入酒馆世界书 JSON 失败",
+    toast_lore_imported:"已导入聊天世界书：{title}（合并 {n} 条）",
+    toast_xml_fail:"拼装六层 XML 失败",
+    toast_xml_empty:"拼装结果为空",
+    toast_xml_copied_global:"已复制六层 XML（~{tok} tok），请切到「新建对话」按 Ctrl+V 粘贴发送",
+    toast_xml_copied_pane:"已复制六层 XML（~{tok} tok），请按 Ctrl+V 粘贴后发送",
+    toast_name_req:"请输入角色简称",
+    toast_save_fail:"保存失败",
+    toast_card_saved:"已保存角色卡：{name}",
+    toast_card_save_fail:"保存角色卡失败",
+    toast_png_cover_gen:"正在生成 PNG 封面...",
+    toast_png_cover_conv:"正在转码 PNG 封面...",
+    toast_export_fail:"导出角色卡失败",
+    toast_exported_file:"已导出：{file}",
+    toast_exported_png:"已导出 PNG 角色卡",
+    toast_exported_json:"已导出角色卡 JSON",
+    toast_refreshed:"已刷新角色库",
+    toast_refresh_fail:"刷新失败",
+    toast_del_fail:"删除失败",
+    toast_del_not_found:"未找到可删除的角色卡",
+    toast_card_deleted:"已删除角色卡（立绘图片已保留）",
+    toast_card_del_fail:"删除角色卡失败",
+    toast_select_img:"请选择图片文件",
+    toast_save_first:"请先保存角色卡再上传图片",
+    toast_uploading:"正在上传 {name}...",
+    toast_upload_fail:"上传失败",
+    toast_set_avatar_ok:"已设为头像：{file}",
+    toast_set_default_ok:"已设为默认立绘：{file}",
+    toast_upload_img_fail:"上传图片失败",
+    toast_parsing_png:"正在解析 PNG 角色卡 {name}...",
+    toast_import_png_fail:"导入酒馆 PNG 失败",
+    toast_import_json_fail:"导入酒馆 JSON 失败",
+    toast_card_imported:"已导入角色卡：{name}",
+    toast_copied_clip:"已复制到剪贴板",
+    toast_selected_copy:"已全选，请按 Ctrl+C 复制",
+    toast_opened_char_folder:"已打开角色立绘目录",
+    toast_set_default_greet:"已设为默认开场白（记得点击保存）",
+    toast_cleared_bound:"已清空立绘（角色绑定已保留）",
+    toast_cleared_sel:"已清空立绘选择",
+    toast_opened_folder:"已打开本地立绘目录",
+    toast_lang_switched:"已切换为中文界面",
+  },
+  en:{
+    doc_title:"RP Portrait Board",
+    drag_drop_hint:"Drop image to import portrait for current character",
+    tb_mode_auto:"Auto",
+    tb_mode_manual:"Manual",
+    tb_mode_tip:"Toggle auto-detect / manual character",
+    tb_char_tip:"Select character",
+    tb_portrait_tip:"Switch portrait / variant",
+    tb_fit_full:"Full",
+    tb_fit_close:"Close",
+    tb_fit_tip:"Toggle full-body / close-up",
+    tb_pick:"Cards",
+    tb_pick_tip:"Pick character & greeting to build Vol.1 6-layer XML",
+    tb_manage:"Edit",
+    tb_manage_tip:"Character manager (create / edit / import card)",
+    tb_upload_tip:"Import portrait image for current character",
+    tb_upload_aria:"Import portrait",
+    tb_folder_tip:"Open local portraits folder",
+    tb_folder_aria:"Open folder",
+    tb_clear:"Clear",
+    tb_clear_tip:"Clear displayed portrait and return to standby (keeps character binding)",
+    standby_new_title:"New / Regular Chat",
+    standby_new_sub:"Click \"Choose Character\" to build a Vol.1 6-layer XML startup pack, or manage your local card library.",
+    standby_cleared_title:"Portrait Cleared",
+    standby_cleared_sub:"Character binding is preserved. Restore auto-detection anytime or pick another character.",
+    standby_restore_btn:"Restore Auto-Detect",
+    standby_unmatched_title:"RP Chat Detected, Character Not in Library",
+    standby_unmatched_sub:"Click \"Manage Cards\" to add or import this character, or \"Choose Character\" to start fresh.",
+    standby_pick_btn:"Choose Character",
+    standby_mgr_btn:"Manage Cards",
+    standby_quick_label:"Or preview a portrait manually:",
+    sub_preview:"Preview · Press Ctrl+V to paste and send your opening message",
+    sub_bound_override:"Bound · Chat Portrait",
+    sub_bound:"Bound Conversation",
+    sub_auto:"Auto Matched",
+    sub_manual:"Manual Mode",
+    empty_hint_preview:"Copied Vol.1 6-layer XML for {name} (no portraits yet — drop an image here or press Ctrl+V to start).",
+    empty_hint_normal:"Drop portraits for {name} (PNG / WebP / JPG / JFIF / GIF) right here, or open the portraits folder below.",
+    empty_upload_btn:"Import Portrait",
+    empty_folder_btn:"Open Portraits Folder",
+    pick_title:"Choose a Character",
+    pick_refresh:"↻ Refresh",
+    pick_refreshing:"Refreshing...",
+    pick_refresh_tip:"Refresh character library and portraits",
+    pick_import:"Import Card",
+    pick_import_tip:"Import SillyTavern V2/V3 JSON or PNG character card",
+    pick_lorebooks:"Lorebooks",
+    pick_lorebooks_tip:"Manage reusable Chat Lorebooks across characters",
+    pick_manage:"+ Manage",
+    lang_toggle_tip:"Switch UI language (UI chrome only — never alters card or XML content)",
+    close:"Close",
+    pick_search_ph:"Search by name, alias, or subtitle...",
+    pick_empty_nomatch:"No matching characters",
+    pick_empty_lib:"Your character library is empty. Create or import a card to begin.",
+    pick_empty_add:"+ Create / Import Card",
+    pick_card_export_tip:"Export character card (PNG / JSON)",
+    pick_card_edit_tip:"Edit character card",
+    pick_card_sub_card:"{g}g · ~{tok}t",
+    pick_card_sub_nocard:"No card data",
+    back_btn:"‹ Back",
+    pick_step2_default:"Choose Greeting",
+    pick_step2_title:"{name} · Choose Greeting",
+    export_btn:"Export ▾",
+    export_btn_tip:"Export as SillyTavern PNG card or JSON",
+    edit_card_btn:"Edit Card",
+    banner_has_wb:"Lorebook",
+    banner_has_desc:"Persona",
+    banner_has_ex:"Examples",
+    banner_static_tok:"Static ~{tok} tok",
+    pick_user_label:"Player Name (This Chat)",
+    user_name_ph:"How the character addresses you (optional)",
+    pick_inc_example:"Include example dialogue (into recent_dialogue)",
+    pick_lore_title:"Chat Lorebooks for This Session (Optional)",
+    pick_lore_none:"None selected",
+    pick_lore_selected:"{n} selected · +~{tok} tok",
+    pick_lore_clear:"Clear",
+    pick_lore_clear_tip:"Clear selected chat lorebooks for this session",
+    manage_btn:"Manage",
+    pick_lore_manage_tip:"Create or edit chat lorebooks",
+    pick_lore_empty:"No chat lorebooks yet. Click \"Manage\" to create reusable session lorebooks.",
+    pick_lore_hint:"Stored independently and reusable across characters. Injected once into the static layer (overriding character lorebook) without modifying the card.",
+    greetings_title:"Greetings",
+    default_pill:"Default",
+    prev_greeting:"Previous greeting",
+    next_greeting:"Next greeting",
+    pick_gclear:"Clear & Write",
+    pick_gclear_tip:"Clear text box to write a custom greeting",
+    pick_greeting_ph:"Edit this greeting directly, or clear to write your own (leave blank to inject persona & lorebook only)...",
+    pick_xml_hint:"Copies to clipboard only — never auto-sends. Paste (Ctrl+V) into the chat box to review and send.",
+    token_cap:"/ 24k recommended",
+    pick_back_cards:"Back to Cards",
+    pick_inject_btn:"Copy Startup XML",
+    copy_fb_title:"Manual Copy Fallback",
+    copy_fb_hint:"Automatic clipboard access is restricted here. Click \"Select All\", press Ctrl+C, then paste into the chat input.",
+    copy_fb_select:"Select All",
+    tab_cards:"Cards",
+    tab_lorebooks:"Lorebooks",
+    tab_lorebooks_n:"Lorebooks ({n})",
+    mgr_title:"Character Manager",
+    mgr_title_new:"Character Manager · New",
+    mgr_title_char:"Character Manager · {name}",
+    mgr_import_card:"Import Card",
+    mgr_import_card_tip:"Import SillyTavern V2/V3 JSON or PNG as a new character",
+    lore_import_btn:"Import World Info",
+    lore_import_tip:"Import a standalone SillyTavern World Info JSON (merges enabled entries)",
+    close_mgr:"Close Manager",
+    mgr_new_char:"+ New Card",
+    sec_profile:"Basic Profile",
+    badge_new:"New",
+    lbl_name:"Short Name (Required)",
+    ph_name:"Common short name",
+    lbl_fullname:"Full Name",
+    ph_fullname:"Full name (optional)",
+    lbl_default_user:"Default Player Name",
+    lbl_subtitle:"Nameplate Subtitle",
+    ph_subtitle:"e.g. Role, affiliation, or location (optional)",
+    lbl_aliases:"Detection Aliases (comma-separated)",
+    ph_aliases:"Short names, nicknames, or alternate names",
+    lbl_extradir:"External Portrait Folders (optional, comma-separated)",
+    ph_extradir:"Local portrait folder path(s) (optional)",
+    open_folder_btn:"Open Folder",
+    lbl_accent:"Accent Color",
+    color_pink:"Sakura Pink",
+    color_blue:"Ice Blue",
+    color_violet:"Violet",
+    color_mint:"Mint Green",
+    color_amber:"Warm Amber",
+    sec_sprites:"Default Portrait & Card Avatar",
+    sprite_count:"{n} portraits",
+    unsaved:"Unsaved",
+    ph_none:"None",
+    lbl_default_sprite:"Default Portrait",
+    btn_upload_default:"Upload & Set Default",
+    sel_default_tip:"Choose default portrait from character folder",
+    opt_auto_first:"(Auto: first portrait)",
+    ph_follow:"Auto",
+    lbl_avatar:"Card Avatar",
+    btn_upload_avatar:"Upload & Set Avatar",
+    sel_avatar_tip:"Choose card thumbnail avatar (blank follows default portrait)",
+    opt_follow_default:"(Follow default portrait)",
+    sprite_hint_new:"Save the card first to upload or select default portrait and avatar.",
+    sprite_hint_edit:"Select an existing portrait below, or upload an image directly into the character folder.",
+    sec_desc:"Character Persona",
+    ph_desc:"Core persona, traits, appearance, speech style, and background (Chara Card V2 data.description)...",
+    sec_wb:"Character Lorebook",
+    ph_wb:"Permanent world setting, locations, and lore (saved as a single constant character_book entry)...",
+    sec_example:"Example Dialogue",
+    ph_example:"Dialogue examples injected into recent_dialogue as tone/formatting anchors (data.mes_example)...",
+    greet_add:"+ Add Greeting",
+    greet_set_default:"Set Default",
+    greet_del:"Delete",
+    ph_greeting:"Edit this greeting; #1 is the default greeting (first_mes), and the rest are saved as alternate_greetings...",
+    delete_btn:"Delete",
+    delete_confirm:"Confirm?",
+    mgr_delete_tip:"Deletes character card JSON only; portrait images are kept",
+    mgr_import_overwrite:"Import Overwrite",
+    mgr_import_overwrite_tip:"Import SillyTavern JSON or PNG and merge into this character (keeps portrait folder)",
+    mgr_export_tip:"Export as SillyTavern PNG card or JSON (single-entry lorebook)",
+    btn_create_card:"Create Card",
+    btn_save_card:"Save Card",
+    sidebar_card_meta:"Card · {g}g · {p}img",
+    sidebar_img_meta:"{p} portraits",
+    lore_new_btn:"+ New Lorebook",
+    lore_empty:"No chat lorebooks yet",
+    lore_title_new:"Chat Lorebooks · New",
+    lore_title_edit:"Chat Lorebooks · {title}",
+    lore_loading:"Loading content...",
+    sec_lore_profile:"Chat Lorebook Profile",
+    lbl_lore_title:"Title (Required)",
+    ph_lore_title:"e.g. Beach Resort Trip, Academy AU",
+    lbl_lore_tags:"Tags (comma-separated, optional)",
+    ph_lore_tags:"e.g. AU, Travel, Rules",
+    sec_lore_content:"Content",
+    ph_lore_content:"Shared worldview, locations, events, or custom rules; injected statically into <chat_lorebook priority=\"override\"> without modifying the character card...",
+    lore_storage_hint:"Saved independently in chat_lorebooks/<id>.json; content is lazy-loaded only when editing or building a startup pack.",
+    lore_delete_tip:"Delete this chat lorebook (existing conversation bindings safely skip missing IDs)",
+    btn_create_lore:"Create Lorebook",
+    btn_save_lore:"Save Lorebook",
+    exp_png_title:"Export PNG Card",
+    exp_png_sub:"SillyTavern card image · with lorebook",
+    exp_json_title:"Export JSON",
+    exp_json_sub:"SillyTavern V3 JSON format",
+    meter_static_prefix:"Static est.",
+    meter_launch_prefix:"Launch static est.",
+    meter_detail:"Persona ~{d} + Char Lore ~{w} + Chat Lore ~{c} + Greeting ~{g}",
+    meter_detail_ex:" + Examples ~{e}",
+    zone_high:"High",
+    zone_high_tip:"High (20k–24k+): Combined with system overhead, launch context nears 35k–40k, risking prompt dilution and earlier remakes.",
+    zone_heavy:"Heavy",
+    zone_heavy_tip:"Heavy (12k–20k): Substantial lore or examples; still usable, but consider trimming redundant prose.",
+    zone_optimal:"Optimal",
+    zone_optimal_tip:"Optimal (0–12k): Lightweight start with strong adherence to details and maximum turns per volume.",
+    char_tok_count:"{n} chars · ~{tok} tok",
+    toast_load_portrait_fail:"Failed to load portrait",
+    toast_switch_portrait_fail:"Failed to switch portrait",
+    toast_switch_portrait_ok:"Portrait updated for this chat (default unchanged)",
+    toast_save_prefs_fail:"Failed to save preferences",
+    toast_pick_img_type:"Please choose an image file (PNG/WebP/JPG/GIF)",
+    toast_lib_empty:"Character library is empty",
+    toast_importing:"Importing {name}...",
+    toast_import_fail:"Import failed",
+    toast_imported_portrait:"Imported portrait for {char}: {file}",
+    toast_import_portrait_fail:"Failed to import portrait",
+    toast_lore_load_fail:"Failed to load lorebook content",
+    toast_lore_title_req:"Please enter a lorebook title",
+    toast_lore_save_fail:"Failed to save lorebook",
+    toast_lore_saved:"Saved lorebook: {title}",
+    toast_lore_del_fail:"Failed to delete lorebook",
+    toast_lore_deleted:"Chat lorebook deleted",
+    toast_lore_import_fail:"Failed to import SillyTavern World Info JSON",
+    toast_lore_imported:"Imported chat lorebook: {title} ({n} entries merged)",
+    toast_xml_fail:"Failed to build 6-layer XML",
+    toast_xml_empty:"Built XML is empty",
+    toast_xml_copied_global:"Copied 6-layer XML (~{tok} tok) — switch to a New Chat and press Ctrl+V to send",
+    toast_xml_copied_pane:"Copied 6-layer XML (~{tok} tok) — press Ctrl+V to paste and send",
+    toast_name_req:"Please enter a character short name",
+    toast_save_fail:"Save failed",
+    toast_card_saved:"Saved character card: {name}",
+    toast_card_save_fail:"Failed to save character card",
+    toast_png_cover_gen:"Generating PNG cover...",
+    toast_png_cover_conv:"Converting cover to PNG...",
+    toast_export_fail:"Failed to export character card",
+    toast_exported_file:"Exported: {file}",
+    toast_exported_png:"Exported PNG character card",
+    toast_exported_json:"Exported character card JSON",
+    toast_refreshed:"Library refreshed",
+    toast_refresh_fail:"Refresh failed",
+    toast_del_fail:"Delete failed",
+    toast_del_not_found:"Character card not found",
+    toast_card_deleted:"Deleted character card (portraits preserved)",
+    toast_card_del_fail:"Failed to delete character card",
+    toast_select_img:"Please select an image file",
+    toast_save_first:"Please save the character card before uploading images",
+    toast_uploading:"Uploading {name}...",
+    toast_upload_fail:"Upload failed",
+    toast_set_avatar_ok:"Set as avatar: {file}",
+    toast_set_default_ok:"Set as default portrait: {file}",
+    toast_upload_img_fail:"Failed to upload image",
+    toast_parsing_png:"Parsing PNG card {name}...",
+    toast_import_png_fail:"Failed to import SillyTavern PNG",
+    toast_import_json_fail:"Failed to import SillyTavern JSON",
+    toast_card_imported:"Imported character card: {name}",
+    toast_copied_clip:"Copied to clipboard",
+    toast_selected_copy:"Selected all — press Ctrl+C to copy",
+    toast_opened_char_folder:"Opened character portraits folder",
+    toast_set_default_greet:"Set as default greeting (remember to save)",
+    toast_cleared_bound:"Portrait cleared (character binding preserved)",
+    toast_cleared_sel:"Portrait selection cleared",
+    toast_opened_folder:"Opened local portraits folder",
+    toast_lang_switched:"Switched UI to English",
+  }
+};
+function t(key,vars){
+  let dict=I18N[curLang]||I18N.zh;
+  let str=dict[key]!=null?dict[key]:(I18N.zh[key]!=null?I18N.zh[key]:key);
+  if(vars){for(let k in vars)str=str.replace(new RegExp(`\\{${k}\\}`,"g"),String(vars[k]))}
+  return str;
+}
+function updateLangTogglePill(){
+  let pill=F("btn-lang-toggle");
+  if(!pill)return;
+  pill.querySelectorAll(".lang-opt").forEach(sp=>sp.classList.toggle("active",sp.dataset.lang===curLang));
+}
+function applyI18n(){
+  document.documentElement.lang=curLang==="en"?"en":"zh-CN";
+  document.title=t("doc_title");
+  document.body.dataset.dragHint=t("drag_drop_hint");
+  document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t(el.dataset.i18n)});
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{el.placeholder=t(el.dataset.i18nPlaceholder)});
+  document.querySelectorAll("[data-i18n-title]").forEach(el=>{el.title=t(el.dataset.i18nTitle)});
+  document.querySelectorAll("[data-i18n-aria]").forEach(el=>{el.setAttribute("aria-label",t(el.dataset.i18nAria))});
+  updateLangTogglePill();
+}
+function refreshLocalizedViews(){
+  applyI18n();
+  renderMgrLoreSidebar();
+  if(mgrOpen){
+    if(mgrTab==="chars"){
+      let ch=mgrFindChar(mgrSelectedId);
+      F("mgr-header-title").textContent=ch?t("mgr_title_char",{name:ch.name}):t("mgr_title_new");
+      F("mgr-card-id-badge").textContent=ch?`ID: ${ch.id}`:t("badge_new");
+      F("btn-modal-submit").textContent=ch?t("btn_save_card"):t("btn_create_card");
+      let dBtn=F("btn-mgr-delete");if(dBtn)dBtn.textContent=mgrDeleteArmed?t("delete_confirm"):t("delete_btn");
+      renderMgrSidebar();
+      populateSpriteSelects(ch);
+      updateMgrTokenMeter();
+    }else{
+      let sum=loreSelectedId?getChatLorebooks().find(x=>x.id===loreSelectedId):null;
+      F("mgr-header-title").textContent=loreSelectedId?t("lore_title_edit",{title:sum?sum.title:loreSelectedId}):t("lore_title_new");
+      F("lore-id-badge").textContent=loreSelectedId?`ID: ${loreSelectedId}`:t("badge_new");
+      F("btn-lore-submit").textContent=loreSelectedId?t("btn_save_lore"):t("btn_create_lore");
+      let ldBtn=F("btn-lore-delete");if(ldBtn)ldBtn.textContent=loreDeleteArmed?t("delete_confirm"):t("delete_btn");
+      updateLoreContentCounter();
+    }
+  }
+  if(pickerOpen){
+    if(F("picker-step2").style.display!=="none"&&pickCharId){
+      let ch=mgrFindChar(pickCharId);
+      if(ch){
+        F("pick-step2-title").textContent=t("pick_step2_title",{name:ch.name});
+        updatePickBannerMeta(ch);
+        renderPickerLoreChips();
+      }
+    }else{
+      renderPickerGrid();
+    }
+  }
+  if(!isGlobalSurface)ka();
+}
+function syncUiLangFromState(st){
+  let lang=st&&st.ui_lang;
+  if((lang==="zh"||lang==="en")&&lang!==curLang){
+    curLang=lang;
+    refreshLocalizedViews();
+  }
+}
+async function handleToggleUiLang(){
+  let nextLang=curLang==="zh"?"en":"zh";
+  curLang=nextLang;
+  if(Y)Y.ui_lang=nextLang;
+  refreshLocalizedViews();
+  Ke(t("toast_lang_switched"));
+  try{
+    let res=await at.callServerTool({name:"set_ui_lang",arguments:{ui_lang:nextLang}});
+    let sc=res&&res.structuredContent;
+    if(sc&&(sc.ui_lang==="zh"||sc.ui_lang==="en")){
+      Y.ui_lang=sc.ui_lang;
+      Y.ui_lang_pref=sc.ui_lang_pref;
+      if(sc.ui_lang!==curLang){curLang=sc.ui_lang;refreshLocalizedViews()}
+    }
+  }catch{}
+}
 var imgCache=new Map;
 async function fetchPortraitDataUrl(charId,filename){
   if(!charId||!filename)return null;
@@ -1822,13 +2437,13 @@ function isBoundActive(r){if(!r||!Y.binding||!Y.binding.character_id)return!1;le
 function nd(){let e=Y.prefs||{},t=Y.characters||[];if(!t.length)return null;if(e.mode==="manual")return t.find(n=>n.id===e.manual_character_id)||t[0];let r=Y.active_session||{};if(previewCharId){let curConv=r.conversation_id||"";if(previewConvId&&curConv&&previewConvId!==curConv){previewCharId=null;previewConvId=null}else{let pv=t.find(o=>o.id===previewCharId);if(pv)return pv;previewCharId=null;previewConvId=null}}if(e.cleared)return null;let b=Y.binding;if(b&&b.character_id){let boundCh=t.find(o=>o.id===b.character_id);if(boundCh){previewCharId=null;previewConvId=null;return boundCh}}if(r.is_rp&&r.character_id){let found=t.find(o=>o.id===r.character_id);if(found){previewCharId=null;previewConvId=null;return found}}return null}
 function isPreviewActive(r){if(!r||!previewCharId||r.id!==previewCharId)return!1;let e=Y.prefs||{},t=Y.active_session||{};if(e.mode==="manual")return!1;if(isBoundActive(r))return!1;if(t.is_rp&&t.character_id===r.id)return!1;return!0}
 function Yz(e,inPreview){if(!e||!e.portraits||!e.portraits.length)return null;if(!inPreview){if(isBoundActive(e)){let ov=Y.binding&&Y.binding.override_sprite_filename||null;if(ov&&e.portraits.some(r=>r.filename===ov))return ov;if(e.default_sprite_filename&&e.portraits.some(r=>r.filename===e.default_sprite_filename))return e.default_sprite_filename;return e.portraits[0].filename}let t=Y.prefs&&Y.prefs.selected_portrait&&Y.prefs.selected_portrait[e.id]||null;if(t&&e.portraits.some(r=>r.filename===t))return t}if(e.default_sprite_filename&&e.portraits.some(r=>r.filename===e.default_sprite_filename))return e.default_sprite_filename;return e.portraits[0].filename}
-function AT(e){let t=Y.prefs||{},r=Y.characters||[],inPv=isPreviewActive(e),o=F("btn-mode");o.textContent=t.mode==="auto"?"\u81EA\u52A8":"\u624B\u52A8",o.classList.toggle("active",t.mode==="auto"&&!t.cleared);let n=F("sel-char"),i=n.value;n.innerHTML="";for(let s of r){let c=document.createElement("option");c.value=s.id,c.textContent=`${s.name} (${(s.portraits||[]).length})`,n.appendChild(c)}e?n.value=e.id:i&&r.some(s=>s.id===i)&&(n.value=i),n.style.display=t.mode==="manual"?"inline-block":"none";let a=F("sel-portrait");if(a.innerHTML="",e&&e.portraits&&e.portraits.length>0){for(let c of e.portraits){let u=document.createElement("option");u.value=c.filename,u.textContent=c.label,a.appendChild(u)}let s=Yz(e,inPv);s&&(a.value=s),a.style.display=e.portraits.length>1&&!inPv?"inline-block":"none"}else a.style.display="none";F("btn-fit").textContent=t.fit==="cover"?"\u7279\u5199":"\u5168\u8EAB";let clr=F("btn-clear-sel");clr&&(clr.style.display=(e&&t.enabled!==!1)?"inline-block":"none")}
-async function ka(){let e=Y.prefs||{},t=Y.active_session||{},r=nd(),inPv=isPreviewActive(r),inBound=isBoundActive(r),hasRpChar=!!((Y.binding&&Y.binding.character_id)||(t.is_rp&&t.character_id));AT(r);let o=F("standby-view"),n=F("stage-view"),k=F("stage-card"),i=F("empty-portrait-view"),a=F("portrait-img");if(e.enabled===!1||!r){o.style.display="flex",n.style.display="none",resetFloatingLayout();let u=F("standby-title"),d=F("standby-sub"),prim=F("standby-primary"),qlbl=F("standby-quick-label"),p=F("standby-quick");prim.innerHTML="",p.innerHTML="",qlbl.style.display="none";if(hasRpChar&&(e.cleared||e.enabled===!1)){u.textContent="\u5DF2\u6E05\u7A7A\u5F53\u524D\u7ACB\u7ED8\u663E\u793A",d.textContent="\u5BF9\u8BDD\u4E0E\u89D2\u8272\u7684\u7ED1\u5B9A\u5DF2\u4FDD\u7559\uFF0C\u53EF\u4E00\u952E\u6062\u590D\u81EA\u52A8\u8BC6\u522B\uFF0C\u6216\u91CD\u65B0\u9009\u62E9\u89D2\u8272\u3002";let bRec=document.createElement("button");bRec.className="primary-btn",bRec.textContent="\u6062\u590D\u81EA\u52A8\u8BC6\u522B",bRec.addEventListener("click",()=>un({mode:"auto",cleared:!1,enabled:!0})),prim.appendChild(bRec);let bPick=document.createElement("button");bPick.className="ghost-btn",bPick.style.marginTop="0",bPick.textContent="\u9009\u62E9\u89D2\u8272",bPick.addEventListener("click",()=>openPicker()),prim.appendChild(bPick);let bMgr=document.createElement("button");bMgr.className="ghost-btn",bMgr.style.marginTop="0",bMgr.textContent="\u89D2\u8272\u7BA1\u7406",bMgr.addEventListener("click",()=>openManager()),prim.appendChild(bMgr)}else{if(t.is_rp&&!t.character_id){u.textContent="\u68C0\u6D4B\u5230 RP \u5BF9\u8BDD\uFF0C\u4F46\u89D2\u8272\u4E0D\u5728\u5E93\u4E2D";d.textContent="\u53EF\u70B9\u51FB\u4E0B\u65B9\u300C\u89D2\u8272\u7BA1\u7406\u300D\u6DFB\u52A0\u6216\u5BFC\u5165\u89D2\u8272\u5361\uFF0C\u6216\u70B9\u300C\u9009\u62E9\u89D2\u8272\u300D\u91CD\u65B0\u5F00\u5C40\u3002"}else{u.textContent="\u65B0\u5BF9\u8BDD / \u666E\u901A\u5BF9\u8BDD";d.textContent="\u70B9\u51FB\u300C\u9009\u62E9\u89D2\u8272\u300D\u62FC\u88C5\u7B2C\u4E00\u5377\u516D\u5C42 XML \u5F00\u542F\u89D2\u8272\u626E\u6F14\uFF0C\u6216\u7BA1\u7406\u672C\u5730\u89D2\u8272\u5361\u5E93\u3002"}let bPick=document.createElement("button");bPick.className="primary-btn",bPick.textContent="\u9009\u62E9\u89D2\u8272",bPick.addEventListener("click",()=>openPicker()),prim.appendChild(bPick);let bMgr=document.createElement("button");bMgr.className="ghost-btn",bMgr.style.marginTop="0",bMgr.textContent="\u89D2\u8272\u7BA1\u7406",bMgr.addEventListener("click",()=>openManager()),prim.appendChild(bMgr)}if((Y.characters||[]).length>0){qlbl.style.display="";for(let h of Y.characters){let v=document.createElement("button");v.className="ghost-btn",v.textContent=`${h.name} (${(h.portraits||[]).length})`,v.addEventListener("click",()=>un({mode:"manual",enabled:!0,cleared:!1,manual_character_id:h.id})),p.appendChild(v)}}return}o.style.display="none",n.style.display="flex",document.documentElement.style.setProperty("--char-accent",r.accent||"#8b5cf6"),F("char-name").textContent=r.full_name||r.name,F("char-sub").textContent=inPv?"\u9884\u89C8\u6001 \xB7 \u8BF7 Ctrl+V \u7C98\u8D34\u5E76\u53D1\u9001\u9996\u6761\u6D88\u606F":(r.subtitle||(inBound?(Y.binding&&Y.binding.override_valid?"\u5DF2\u7ED1\u5B9A \xB7 \u5355\u5BF9\u8BDD\u7ACB\u7ED8":"\u5DF2\u7ED1\u5B9A\u5BF9\u8BDD"):(e.mode==="auto"?"\u81EA\u52A8\u5339\u914D":"\u624B\u52A8\u6A21\u5F0F"))),F("mode-badge").textContent=inPv?"PREVIEW":(inBound?"BOUND":(e.mode==="auto"?"AUTO":"MANUAL"));let s=Yz(r,inPv);if(!s){k&&(k.style.display="none"),a.style.display="none",i.style.display="flex",F("empty-char-title").textContent=r.full_name||r.name,F("empty-char-hint").textContent=inPv?`\u5DF2\u590D\u5236 ${r.name} \u7684\u7B2C\u4E00\u5377\u516D\u5C42 XML\uFF08\u8BE5\u89D2\u8272\u6682\u65E0\u7ACB\u7ED8\uFF0C\u53EF\u62D6\u5165\u56FE\u7247\u6216\u76F4\u63A5 Ctrl+V \u5F00\u804A\uFF09\u3002`:`\u628A ${r.name} \u7684\u7ACB\u7ED8\uFF08PNG / WebP / JPG / JFIF / GIF\uFF09\u76F4\u63A5\u62D6\u5230\u8FD9\u91CC\uFF0C\u6216\u70B9\u51FB\u4E0B\u65B9\u6309\u94AE\u6253\u5F00\u7ACB\u7ED8\u6587\u4EF6\u5939\u653E\u5165\u3002`,td="",za=null,curFilename="",curTopBlank=0,resetFloatingLayout();return}i.style.display="none",k&&(k.style.display="flex"),a.style.display="block",a.classList.toggle("fit-cover",e.fit==="cover"),curFilename=s;let c=`${r.id}::${s}`;if(c!==td){td=c,curTopBlank=0,lastLayoutKey="";let dataUrl=await fetchPortraitDataUrl(r.id,s);if(dataUrl){za=dataUrl,a.src=dataUrl,a.alt=r.name,a.complete&&a.naturalWidth>0&&(curTopBlank=detectTopBlankRatio(a,td,curFilename),scheduleLayout())}else Ke("\u8BFB\u53D6\u7ACB\u7ED8\u5931\u8D25")}else za&&a.src!==za&&(a.src=za),a.complete&&a.naturalWidth>0&&(curTopBlank=detectTopBlankRatio(a,td,curFilename)),scheduleLayout()}
+function AT(e){let p=Y.prefs||{},r=Y.characters||[],inPv=isPreviewActive(e),o=F("btn-mode");o.textContent=p.mode==="auto"?t("tb_mode_auto"):t("tb_mode_manual"),o.classList.toggle("active",p.mode==="auto"&&!p.cleared);let n=F("sel-char"),i=n.value;n.innerHTML="";for(let s of r){let c=document.createElement("option");c.value=s.id,c.textContent=`${s.name} (${(s.portraits||[]).length})`,n.appendChild(c)}e?n.value=e.id:i&&r.some(s=>s.id===i)&&(n.value=i),n.style.display=p.mode==="manual"?"inline-block":"none";let a=F("sel-portrait");if(a.innerHTML="",e&&e.portraits&&e.portraits.length>0){for(let c of e.portraits){let u=document.createElement("option");u.value=c.filename,u.textContent=c.label,a.appendChild(u)}let s=Yz(e,inPv);s&&(a.value=s),a.style.display=e.portraits.length>1&&!inPv?"inline-block":"none"}else a.style.display="none";F("btn-fit").textContent=p.fit==="cover"?t("tb_fit_close"):t("tb_fit_full");let clr=F("btn-clear-sel");clr&&(clr.style.display=(e&&p.enabled!==!1)?"inline-block":"none")}
+async function ka(){let e=Y.prefs||{},ses=Y.active_session||{},r=nd(),inPv=isPreviewActive(r),inBound=isBoundActive(r),hasRpChar=!!((Y.binding&&Y.binding.character_id)||(ses.is_rp&&ses.character_id));AT(r);let o=F("standby-view"),n=F("stage-view"),k=F("stage-card"),i=F("empty-portrait-view"),a=F("portrait-img");if(e.enabled===!1||!r){o.style.display="flex",n.style.display="none",resetFloatingLayout();let u=F("standby-title"),d=F("standby-sub"),prim=F("standby-primary"),qlbl=F("standby-quick-label"),p=F("standby-quick");prim.innerHTML="",p.innerHTML="",qlbl.style.display="none";if(hasRpChar&&(e.cleared||e.enabled===!1)){u.textContent=t("standby_cleared_title"),d.textContent=t("standby_cleared_sub");let bRec=document.createElement("button");bRec.className="primary-btn",bRec.textContent=t("standby_restore_btn"),bRec.addEventListener("click",()=>un({mode:"auto",cleared:!1,enabled:!0})),prim.appendChild(bRec);let bPick=document.createElement("button");bPick.className="ghost-btn",bPick.style.marginTop="0",bPick.textContent=t("standby_pick_btn"),bPick.addEventListener("click",()=>openPicker()),prim.appendChild(bPick);let bMgr=document.createElement("button");bMgr.className="ghost-btn",bMgr.style.marginTop="0",bMgr.textContent=t("standby_mgr_btn"),bMgr.addEventListener("click",()=>openManager()),prim.appendChild(bMgr)}else{if(ses.is_rp&&!ses.character_id){u.textContent=t("standby_unmatched_title");d.textContent=t("standby_unmatched_sub")}else{u.textContent=t("standby_new_title");d.textContent=t("standby_new_sub")}let bPick=document.createElement("button");bPick.className="primary-btn",bPick.textContent=t("standby_pick_btn"),bPick.addEventListener("click",()=>openPicker()),prim.appendChild(bPick);let bMgr=document.createElement("button");bMgr.className="ghost-btn",bMgr.style.marginTop="0",bMgr.textContent=t("standby_mgr_btn"),bMgr.addEventListener("click",()=>openManager()),prim.appendChild(bMgr)}if((Y.characters||[]).length>0){qlbl.style.display="";for(let h of Y.characters){let v=document.createElement("button");v.className="ghost-btn",v.textContent=`${h.name} (${(h.portraits||[]).length})`,v.addEventListener("click",()=>un({mode:"manual",enabled:!0,cleared:!1,manual_character_id:h.id})),p.appendChild(v)}}return}o.style.display="none",n.style.display="flex",document.documentElement.style.setProperty("--char-accent",r.accent||"#8b5cf6"),F("char-name").textContent=r.full_name||r.name,F("char-sub").textContent=inPv?t("sub_preview"):(r.subtitle||(inBound?(Y.binding&&Y.binding.override_valid?t("sub_bound_override"):t("sub_bound")):(e.mode==="auto"?t("sub_auto"):t("sub_manual")))),F("mode-badge").textContent=inPv?"PREVIEW":(inBound?"BOUND":(e.mode==="auto"?"AUTO":"MANUAL"));let s=Yz(r,inPv);if(!s){k&&(k.style.display="none"),a.style.display="none",i.style.display="flex",F("empty-char-title").textContent=r.full_name||r.name,F("empty-char-hint").textContent=inPv?t("empty_hint_preview",{name:r.name}):t("empty_hint_normal",{name:r.name}),td="",za=null,curFilename="",curTopBlank=0,resetFloatingLayout();return}i.style.display="none",k&&(k.style.display="flex"),a.style.display="block",a.classList.toggle("fit-cover",e.fit==="cover"),curFilename=s;let c=`${r.id}::${s}`;if(c!==td){td=c,curTopBlank=0,lastLayoutKey="";let dataUrl=await fetchPortraitDataUrl(r.id,s);if(dataUrl){za=dataUrl,a.src=dataUrl,a.alt=r.name,a.complete&&a.naturalWidth>0&&(curTopBlank=detectTopBlankRatio(a,td,curFilename),scheduleLayout())}else Ke(t("toast_load_portrait_fail"))}else za&&a.src!==za&&(a.src=za),a.complete&&a.naturalWidth>0&&(curTopBlank=detectTopBlankRatio(a,td,curFilename)),scheduleLayout()}
 var Kz=!1,isGlobalSurface=!1,globalAutoOpened=!1,mgrOpen=!1,mgrTab="chars",pickerOpen=!1,previewCharId=null,previewConvId=null,pickCharId=null,pickGreetIdx=0,pickGreetEdited=!1,pickSelectedLoreIds=[],mgrSelectedId=null,mgrGreetings=[],mgrGreetIdx=0,mgrDeleteArmed=!1,mgrDeleteTimer=null,loreSelectedId=null,loreDeleteArmed=!1,loreDeleteTimer=null,mgrUploadTarget="",mgrJsonImportMode="new",rd="#a78bfa";
-async function Gz(){if(mgrOpen||pickerOpen)return;try{let e={},r=at.getHostContext();r&&(e.hostContext=r);let t=await at.callServerTool({name:"get_state",arguments:e});t&&t.structuredContent&&(Y=t.structuredContent,await ka())}catch{}}
-async function handlePortraitSwitch(ch,filename){if(!ch||!filename)return;if(isBoundActive(ch)){try{let convId=(Y.binding&&Y.binding.conversation_id)||(Y.active_session&&Y.active_session.conversation_id)||"",hc=at.getHostContext(),args={character_id:ch.id,filename,...(convId?{conversation_id:convId}:{}),...(hc?{hostContext:hc}:{})};let res=await at.callServerTool({name:"set_conversation_sprite",arguments:args});if(res&&res.isError){Ke(res.content&&res.content[0]&&res.content[0].text||"\u5207\u6362\u7ACB\u7ED8\u5931\u8D25");return}let sc=res&&res.structuredContent;if(sc&&sc.state){Y=sc.state;await ka()}Ke("\u5DF2\u4E3A\u5F53\u524D\u5BF9\u8BDD\u5207\u6362\u7ACB\u7ED8\uFF08\u4E0D\u5F71\u54CD\u9ED8\u8BA4\u7ACB\u7ED8\uFF09")}catch{Ke("\u5207\u6362\u7ACB\u7ED8\u5931\u8D25")}return}await un({selected_portrait:{[ch.id]:filename}})}
-async function un(e){try{let t=Y.active_session&&Y.active_session.conversation_id||"",r=t?{...e,conversation_id:t}:e,o=await at.callServerTool({name:"save_prefs",arguments:r});o&&o.structuredContent&&o.structuredContent.prefs&&(Y.prefs=o.structuredContent.prefs,await ka())}catch{Ke("\u4FDD\u5B58\u8BBE\u7F6E\u5931\u8D25")}}
-async function Wz(e){if(!e||!e.type.startsWith("image/")){Ke("\u8BF7\u9009\u62E9\u56FE\u7247\u6587\u4EF6\uFF08PNG/WebP/JPG/GIF\uFF09");return}let t=nd()||Y.characters&&Y.characters[0];if(!t){Ke("\u89D2\u8272\u5E93\u4E3A\u7A7A");return}let r=new FileReader;r.onload=async()=>{try{Ke(`\u6B63\u5728\u5BFC\u5165 ${e.name}...`);let o=Y.active_session&&Y.active_session.conversation_id||"",n=await at.callServerTool({name:"upload_portrait",arguments:{character_id:t.id,filename:e.name,dataUrl:String(r.result||""),...o?{conversation_id:o}:{}}});if(n&&n.isError){let i=n.content&&n.content[0]&&n.content[0].text||"\u5BFC\u5165\u5931\u8D25";Ke(i);return}n&&n.structuredContent&&n.structuredContent.state&&(Y=n.structuredContent.state,td="",await ka(),Ke(`\u5DF2\u5BFC\u5165 ${t.name} \u7ACB\u7ED8\uFF1A${n.structuredContent.saved_filename}`))}catch{Ke("\u5BFC\u5165\u7ACB\u7ED8\u5931\u8D25")}},r.readAsDataURL(e)}
+async function Gz(){if(mgrOpen||pickerOpen)return;try{let e={},r=at.getHostContext();r&&(e.hostContext=r);let res=await at.callServerTool({name:"get_state",arguments:e});res&&res.structuredContent&&(Y=res.structuredContent,syncUiLangFromState(Y),await ka())}catch{}}
+async function handlePortraitSwitch(ch,filename){if(!ch||!filename)return;if(isBoundActive(ch)){try{let convId=(Y.binding&&Y.binding.conversation_id)||(Y.active_session&&Y.active_session.conversation_id)||"",hc=at.getHostContext(),args={character_id:ch.id,filename,...(convId?{conversation_id:convId}:{}),...(hc?{hostContext:hc}:{})};let res=await at.callServerTool({name:"set_conversation_sprite",arguments:args});if(res&&res.isError){Ke(res.content&&res.content[0]&&res.content[0].text||t("toast_switch_portrait_fail"));return}let sc=res&&res.structuredContent;if(sc&&sc.state){Y=sc.state;syncUiLangFromState(Y);await ka()}Ke(t("toast_switch_portrait_ok"))}catch{Ke(t("toast_switch_portrait_fail"))}return}await un({selected_portrait:{[ch.id]:filename}})}
+async function un(e){try{let cid=Y.active_session&&Y.active_session.conversation_id||"",r=cid?{...e,conversation_id:cid}:e,o=await at.callServerTool({name:"save_prefs",arguments:r});o&&o.structuredContent&&o.structuredContent.prefs&&(Y.prefs=o.structuredContent.prefs,await ka())}catch{Ke(t("toast_save_prefs_fail"))}}
+async function Wz(e){if(!e||!e.type.startsWith("image/")){Ke(t("toast_pick_img_type"));return}let ch=nd()||Y.characters&&Y.characters[0];if(!ch){Ke(t("toast_lib_empty"));return}let r=new FileReader;r.onload=async()=>{try{Ke(t("toast_importing",{name:e.name}));let o=Y.active_session&&Y.active_session.conversation_id||"",n=await at.callServerTool({name:"upload_portrait",arguments:{character_id:ch.id,filename:e.name,dataUrl:String(r.result||""),...o?{conversation_id:o}:{}}});if(n&&n.isError){let i=n.content&&n.content[0]&&n.content[0].text||t("toast_import_fail");Ke(i);return}n&&n.structuredContent&&n.structuredContent.state&&(Y=n.structuredContent.state,syncUiLangFromState(Y),td="",await ka(),Ke(t("toast_imported_portrait",{char:ch.name,file:n.structuredContent.saved_filename})))}catch{Ke(t("toast_import_portrait_fail"))}},r.readAsDataURL(e)}
 function mgrFindChar(id){return id?(Y.characters||[]).find(c=>c.id===id)||null:null}
 function setSwatchColor(color){
   rd=color||"#a78bfa";
@@ -1838,29 +2453,26 @@ function resetDeleteArm(){
   mgrDeleteArmed=!1;
   if(mgrDeleteTimer){clearTimeout(mgrDeleteTimer);mgrDeleteTimer=null}
   let btn=F("btn-mgr-delete");
-  if(btn){btn.classList.remove("armed");btn.textContent="\u5220\u9664"}
+  if(btn){btn.classList.remove("armed");btn.textContent=t("delete_btn")}
 }
 function resetLoreDeleteArm(){
   loreDeleteArmed=!1;
   if(loreDeleteTimer){clearTimeout(loreDeleteTimer);loreDeleteTimer=null}
   let btn=F("btn-lore-delete");
-  if(btn){btn.classList.remove("armed");btn.textContent="\u5220\u9664"}
+  if(btn){btn.classList.remove("armed");btn.textContent=t("delete_btn")}
 }
 function applyTokenMeter(total,opts){
   let textEl=F(opts.textId),fill=F(opts.fillId),zone=F(opts.zoneId),wrap=F(opts.wrapId);
-  if(textEl)textEl.textContent=`${opts.prefix||"\u9759\u6001\u5C42\u9884\u4F30"} ~${total.toLocaleString()} tokens`;
+  if(textEl)textEl.textContent=`${opts.prefix||t("meter_static_prefix")} ~${total.toLocaleString()} tokens`;
   let pct=Math.min(100,Math.round((total/24000)*100));
   if(fill)fill.style.width=`${pct}%`;
   let color,bg,label,tip;
   if(total>20000){
-    color="#f87171";bg="rgba(248, 113, 113, 0.16)";label="\u9884\u8B66\u533A";
-    tip="\u9884\u8B66\u533A\uFF0820k ~ 24k+\uFF09\uFF1A\u9759\u6001\u5C42\u52A0\u4E0A\u5E95\u5EA7\u5F00\u5C40\u5373\u76F4\u5954 35k~40k\uFF0C\u5BB9\u6613\u51FA\u73B0\u201C\u8BBE\u5B9A\u7A00\u91CA\u201D\u4E14\u63D0\u524D\u89E6\u53D1\u538B\u7F29\u91CD\u5F00\u3002";
+    color="#f87171";bg="rgba(248, 113, 113, 0.16)";label=t("zone_high");tip=t("zone_high_tip");
   }else if(total>12000){
-    color="#fbbf24";bg="rgba(251, 191, 36, 0.16)";label="\u504F\u91CD\u533A";
-    tip="\u504F\u91CD\u533A\uFF0812k ~ 20k\uFF09\uFF1A\u5E38\u9A7B\u4E16\u754C\u89C2\u6216\u53C2\u8003\u5BF9\u8BDD\u8F83\u539A\u91CD\uFF1B\u4F9D\u7136\u53EF\u7528\uFF0C\u5EFA\u8BAE\u68C0\u67E5\u662F\u5426\u6709\u91CD\u590D\u63CF\u5199\u6216\u8FC7\u7EC6\u6D41\u6C34\u8D26\u3002";
+    color="#fbbf24";bg="rgba(251, 191, 36, 0.16)";label=t("zone_heavy");tip=t("zone_heavy_tip");
   }else{
-    color="#34d399";bg="rgba(52, 211, 153, 0.16)";label="\u9EC4\u91D1\u533A";
-    tip="\u9EC4\u91D1\u533A\uFF080 ~ 12k\uFF09\uFF1A\u5F00\u5C40\u6781\u8F7B\uFF0C\u6A21\u578B\u5BF9\u8BBE\u5B9A\u7EC6\u8282\u6CE8\u610F\u529B\u6700\u96C6\u4E2D\uFF0C\u5355\u5377\u80FD\u804A\u7684\u8F6E\u6570\u6700\u957F\u3002";
+    color="#34d399";bg="rgba(52, 211, 153, 0.16)";label=t("zone_optimal");tip=t("zone_optimal_tip");
   }
   if(fill)fill.style.backgroundColor=color;
   if(zone){zone.textContent=label;zone.style.color=color;zone.style.background=bg}
@@ -1870,15 +2482,15 @@ function updateMgrTokenMeter(){
   let desc=F("inp-desc").value||"",wb=F("inp-wb").value||"",ex=F("inp-example").value||"";
   let tDesc=estimateTokensClient(desc),tWb=estimateTokensClient(wb),tEx=estimateTokensClient(ex);
   let total=tDesc+tWb+tEx+((tDesc||tWb)?120:0);
-  F("cnt-desc").textContent=`${desc.trim().length} \u5B57 \xB7 ~${tDesc} tok`;
-  F("cnt-wb").textContent=`${wb.trim().length} \u5B57 \xB7 ~${tWb} tok`;
-  F("cnt-example").textContent=`${ex.trim().length} \u5B57 \xB7 ~${tEx} tok`;
-  applyTokenMeter(total,{wrapId:"mgr-token-wrap",textId:"mgr-token-text",fillId:"mgr-token-fill",zoneId:"mgr-token-zone",prefix:"\u9759\u6001\u5C42\u9884\u4F30"});
+  F("cnt-desc").textContent=t("char_tok_count",{n:desc.trim().length,tok:tDesc});
+  F("cnt-wb").textContent=t("char_tok_count",{n:wb.trim().length,tok:tWb});
+  F("cnt-example").textContent=t("char_tok_count",{n:ex.trim().length,tok:tEx});
+  applyTokenMeter(total,{wrapId:"mgr-token-wrap",textId:"mgr-token-text",fillId:"mgr-token-fill",zoneId:"mgr-token-zone",prefix:t("meter_static_prefix")});
 }
 function updateLoreContentCounter(){
   let txt=F("inp-lore-content").value||"";
   let tok=estimateTokensClient(txt);
-  F("cnt-lore-content").textContent=`${txt.trim().length} \u5B57 \xB7 ~${tok.toLocaleString()} tok`;
+  F("cnt-lore-content").textContent=t("char_tok_count",{n:txt.trim().length,tok:tok.toLocaleString()});
 }
 function getChatLorebooks(){return Array.isArray(Y.chat_lorebooks)?Y.chat_lorebooks:[]}
 function updatePickerTokenMeter(){
@@ -1900,8 +2512,8 @@ function updatePickerTokenMeter(){
   let tGreet=estimateTokensClient(greetText);
   let overhead=(tDesc||tWb||tChatLb)?120:0;
   let total=tDesc+tWb+tEx+tChatLb+tGreet+overhead;
-  let detail=`\u89D2\u8272\u8BBE\u5B9A ~${tDesc} + \u89D2\u8272\u4E16\u754C\u4E66 ~${tWb} + \u804A\u5929\u4E16\u754C\u4E66 ~${tChatLb} + \u5F53\u524D\u5F00\u573A\u767D ~${tGreet}`+(tEx?` + \u53C2\u8003\u5BF9\u8BDD ~${tEx}`:"");
-  applyTokenMeter(total,{wrapId:"pick-token-wrap",textId:"pick-token-text",fillId:"pick-token-fill",zoneId:"pick-token-zone",prefix:"\u5F00\u5C40\u9759\u6001\u9884\u4F30",detailTip:detail});
+  let detail=t("meter_detail",{d:tDesc,w:tWb,c:tChatLb,g:tGreet})+(tEx?t("meter_detail_ex",{e:tEx}):"");
+  applyTokenMeter(total,{wrapId:"pick-token-wrap",textId:"pick-token-text",fillId:"pick-token-fill",zoneId:"pick-token-zone",prefix:t("meter_launch_prefix"),detailTip:detail});
 }
 function renderPickerLoreChips(){
   let box=F("pick-lore-chips");
@@ -1913,16 +2525,16 @@ function renderPickerLoreChips(){
   let cntEl=F("pick-lore-count"),clrBtn=F("btn-pick-lore-clear");
   if(pickSelectedLoreIds.length>0){
     let selTok=pickSelectedLoreIds.reduce((acc,id)=>{let it=lbs.find(x=>x.id===id);return acc+(it?it.token_estimate||0:0)},0);
-    if(cntEl)cntEl.textContent=`\u5DF2\u9009 ${pickSelectedLoreIds.length} \u672C \xB7 +~${selTok.toLocaleString()} tok`;
+    if(cntEl)cntEl.textContent=t("pick_lore_selected",{n:pickSelectedLoreIds.length,tok:selTok.toLocaleString()});
     if(clrBtn)clrBtn.style.display="";
   }else{
-    if(cntEl)cntEl.textContent="\u672A\u6302\u8F7D";
+    if(cntEl)cntEl.textContent=t("pick_lore_none");
     if(clrBtn)clrBtn.style.display="none";
   }
   if(!lbs.length){
     let emp=document.createElement("div");
     emp.className="lore-empty-hint";
-    emp.textContent="\u6682\u65E0\u804A\u5929\u4E16\u754C\u4E66\uFF0C\u70B9\u53F3\u4E0A\u89D2\u300C\u7BA1\u7406\u300D\u5373\u53EF\u65B0\u5EFA\u53EF\u590D\u7528\u7684\u5BF9\u8BDD\u4E13\u5C5E\u4E16\u754C\u4E66\u3002";
+    emp.textContent=t("pick_lore_empty");
     box.appendChild(emp);
     updatePickerTokenMeter();
     return;
@@ -1969,12 +2581,12 @@ function renderMgrLoreSidebar(){
   list.innerHTML="";
   let lbs=getChatLorebooks();
   let tabBtn=F("tab-mgr-lore");
-  if(tabBtn)tabBtn.textContent=lbs.length?`\u804A\u5929\u4E16\u754C\u4E66 (${lbs.length})`:"\u804A\u5929\u4E16\u754C\u4E66";
+  if(tabBtn)tabBtn.textContent=lbs.length?t("tab_lorebooks_n",{n:lbs.length}):t("tab_lorebooks");
   if(!lbs.length){
     let empty=document.createElement("div");
     empty.className="mgr-hint";
     empty.style.padding="8px 4px";
-    empty.textContent="\u6682\u65E0\u804A\u5929\u4E16\u754C\u4E66";
+    empty.textContent=t("lore_empty");
     list.appendChild(empty);
     return;
   }
@@ -2008,26 +2620,26 @@ async function loadLoreIntoEditor(loreId){
   loreSelectedId=loreId||null;
   renderMgrLoreSidebar();
   if(!loreSelectedId){
-    F("mgr-header-title").textContent="\u804A\u5929\u4E16\u754C\u4E66 \xB7 \u65B0\u5EFA";
-    F("lore-id-badge").textContent="\u65B0\u5EFA";
+    F("mgr-header-title").textContent=t("lore_title_new");
+    F("lore-id-badge").textContent=t("badge_new");
     F("inp-lore-title").value="";
     F("inp-lore-tags").value="";
     F("inp-lore-content").value="";
     updateLoreContentCounter();
     F("btn-lore-delete").style.display="none";
-    F("btn-lore-submit").textContent="\u521B\u5EFA\u4E16\u754C\u4E66";
+    F("btn-lore-submit").textContent=t("btn_create_lore");
     setTimeout(()=>F("inp-lore-title").focus(),30);
     return;
   }
   let sum=getChatLorebooks().find(x=>x.id===loreSelectedId);
-  F("mgr-header-title").textContent=`\u804A\u5929\u4E16\u754C\u4E66 \xB7 ${sum?sum.title:loreSelectedId}`;
+  F("mgr-header-title").textContent=t("lore_title_edit",{title:sum?sum.title:loreSelectedId});
   F("lore-id-badge").textContent=`ID: ${loreSelectedId}`;
   F("inp-lore-title").value=sum?sum.title:"";
   F("inp-lore-tags").value=sum&&sum.tags?sum.tags.join(", "):"";
-  F("inp-lore-content").value="\u6B63\u5728\u6309\u9700\u52A0\u8F7D\u6B63\u6587...";
+  F("inp-lore-content").value=t("lore_loading");
   F("inp-lore-content").disabled=!0;
   F("btn-lore-delete").style.display="";
-  F("btn-lore-submit").textContent="\u4FDD\u5B58\u4E16\u754C\u4E66";
+  F("btn-lore-submit").textContent=t("btn_save_lore");
   let reqId=loreSelectedId;
   try{
     let res=await at.callServerTool({name:"get_chat_lorebook",arguments:{id:reqId}});
@@ -2041,13 +2653,13 @@ async function loadLoreIntoEditor(loreId){
       updateLoreContentCounter();
     }else{
       F("inp-lore-content").value="";
-      Ke("\u52A0\u8F7D\u4E16\u754C\u4E66\u6B63\u6587\u5931\u8D25");
+      Ke(t("toast_lore_load_fail"));
     }
   }catch{
     if(loreSelectedId===reqId){
       F("inp-lore-content").disabled=!1;
       F("inp-lore-content").value="";
-      Ke("\u52A0\u8F7D\u4E16\u754C\u4E66\u6B63\u6587\u5931\u8D25");
+      Ke(t("toast_lore_load_fail"));
     }
   }
 }
@@ -2063,7 +2675,7 @@ async function refreshLorebookList(){
 async function handleSaveLorebook(e){
   e.preventDefault();
   let title=F("inp-lore-title").value.trim();
-  if(!title){Ke("\u8BF7\u8F93\u5165\u4E16\u754C\u4E66\u6807\u9898");F("inp-lore-title").focus();return}
+  if(!title){Ke(t("toast_lore_title_req"));F("inp-lore-title").focus();return}
   let btn=F("btn-lore-submit");
   btn.disabled=!0;
   try{
@@ -2073,7 +2685,7 @@ async function handleSaveLorebook(e){
     if(loreSelectedId)payload.id=loreSelectedId;
     let res=await at.callServerTool({name:"save_chat_lorebook",arguments:payload});
     if(res&&res.isError){
-      Ke(res.content&&res.content[0]&&res.content[0].text||"\u4FDD\u5B58\u4E16\u754C\u4E66\u5931\u8D25");
+      Ke(res.content&&res.content[0]&&res.content[0].text||t("toast_lore_save_fail"));
       return;
     }
     let sc=res&&res.structuredContent;
@@ -2081,17 +2693,17 @@ async function handleSaveLorebook(e){
     let saved=sc&&sc.lorebook;
     if(saved){
       loreSelectedId=saved.id;
-      F("mgr-header-title").textContent=`\u804A\u5929\u4E16\u754C\u4E66 \xB7 ${saved.title}`;
+      F("mgr-header-title").textContent=t("lore_title_edit",{title:saved.title});
       F("lore-id-badge").textContent=`ID: ${saved.id}`;
       F("btn-lore-delete").style.display="";
-      F("btn-lore-submit").textContent="\u4FDD\u5B58\u4E16\u754C\u4E66";
+      F("btn-lore-submit").textContent=t("btn_save_lore");
       updateLoreContentCounter();
     }
     renderMgrLoreSidebar();
     if(pickerOpen&&F("picker-step2").style.display!=="none")renderPickerLoreChips();
-    Ke(`\u5DF2\u4FDD\u5B58\u4E16\u754C\u4E66\uFF1A${saved?saved.title:title}`);
+    Ke(t("toast_lore_saved",{title:saved?saved.title:title}));
   }catch{
-    Ke("\u4FDD\u5B58\u4E16\u754C\u4E66\u5931\u8D25");
+    Ke(t("toast_lore_save_fail"));
   }finally{
     btn.disabled=!1;
   }
@@ -2102,22 +2714,22 @@ async function handleDeleteLorebook(){
   if(!loreDeleteArmed){
     loreDeleteArmed=!0;
     btn.classList.add("armed");
-    btn.textContent="\u786E\u8BA4\u5220\u9664\uFF1F";
+    btn.textContent=t("delete_confirm");
     loreDeleteTimer=setTimeout(resetLoreDeleteArm,3200);
     return;
   }
   resetLoreDeleteArm();
   try{
     let res=await at.callServerTool({name:"delete_chat_lorebook",arguments:{id:loreSelectedId}});
-    if(res&&res.isError){Ke("\u5220\u9664\u4E16\u754C\u4E66\u5931\u8D25");return}
+    if(res&&res.isError){Ke(t("toast_lore_del_fail"));return}
     let sc=res&&res.structuredContent;
     if(sc&&Array.isArray(sc.lorebooks))Y.chat_lorebooks=sc.lorebooks;
     let nextId=getChatLorebooks()[0]?getChatLorebooks()[0].id:null;
     await loadLoreIntoEditor(nextId);
     if(pickerOpen&&F("picker-step2").style.display!=="none")renderPickerLoreChips();
-    Ke("\u5DF2\u5220\u9664\u804A\u5929\u4E16\u754C\u4E66");
+    Ke(t("toast_lore_deleted"));
   }catch{
-    Ke("\u5220\u9664\u4E16\u754C\u4E66\u5931\u8D25");
+    Ke(t("toast_lore_del_fail"));
   }
 }
 async function switchMgrTab(tab){
@@ -2135,7 +2747,7 @@ async function switchMgrTab(tab){
     await loadLoreIntoEditor(targetId);
   }else{
     let ch=mgrFindChar(mgrSelectedId);
-    F("mgr-header-title").textContent=ch?`\u89D2\u8272\u5361\u7BA1\u7406 \xB7 ${ch.name}`:"\u89D2\u8272\u5361\u7BA1\u7406 \xB7 \u65B0\u5EFA\u89D2\u8272";
+    F("mgr-header-title").textContent=ch?t("mgr_title_char",{name:ch.name}):t("mgr_title_new");
   }
 }
 function renderMgrGreetings(){
@@ -2211,7 +2823,7 @@ function renderMgrSidebar(){
     let sub=document.createElement("div");
     sub.className="mgr-char-sub";
     let gCnt=(ch.greetings||[]).length;
-    sub.textContent=ch.has_card_content?`\u5361\xB7${gCnt}\u5F00\u573A\xB7${(ch.portraits||[]).length}\u56FE`:`${(ch.portraits||[]).length} \u5F20\u7ACB\u7ED8`;
+    sub.textContent=ch.has_card_content?t("sidebar_card_meta",{g:gCnt,p:(ch.portraits||[]).length}):t("sidebar_img_meta",{p:(ch.portraits||[]).length});
     meta.appendChild(nm);
     meta.appendChild(sub);
     item.appendChild(dot);
@@ -2224,8 +2836,8 @@ function populateSpriteSelects(ch){
   let selDef=F("sel-default-sprite"),selAv=F("sel-avatar-sprite");
   selDef.innerHTML="";
   selAv.innerHTML="";
-  let o0=document.createElement("option");o0.value="";o0.textContent="\uFF08\u81EA\u52A8\u4F7F\u7528\u9996\u5F20\u7ACB\u7ED8\uFF09";selDef.appendChild(o0);
-  let a0=document.createElement("option");a0.value="";a0.textContent="\uFF08\u8DDF\u968F\u9ED8\u8BA4\u7ACB\u7ED8\uFF09";selAv.appendChild(a0);
+  let o0=document.createElement("option");o0.value="";o0.textContent=t("opt_auto_first");selDef.appendChild(o0);
+  let a0=document.createElement("option");a0.value="";a0.textContent=t("opt_follow_default");selAv.appendChild(a0);
   if(ch&&ch.portraits){
     for(let p of ch.portraits){
       let val=p.ref||p.filename;
@@ -2251,8 +2863,8 @@ function populateSpriteSelects(ch){
   F("btn-upload-default").disabled=isNew;
   F("btn-upload-avatar").disabled=isNew;
   F("btn-mgr-open-folder").disabled=isNew;
-  F("mgr-sprite-count").textContent=ch?`${(ch.portraits||[]).length} \u5F20\u7ACB\u7ED8`:"\u672A\u4FDD\u5B58";
-  F("mgr-sprite-hint").textContent=isNew?"\u5148\u4FDD\u5B58\u89D2\u8272\u5361\uFF0C\u5373\u53EF\u4E0A\u4F20\u6216\u70B9\u9009\u9ED8\u8BA4\u7ACB\u7ED8\u4E0E\u5934\u50CF\u3002":"\u53EF\u76F4\u63A5\u4ECE\u4E0B\u62C9\u6846\u70B9\u9009\u5DF2\u6709\u7ACB\u7ED8\uFF0C\u6216\u4E0A\u4F20\u672C\u5730\u56FE\u7247\u81EA\u52A8\u5B58\u5165\u89D2\u8272\u7ACB\u7ED8\u76EE\u5F55\u3002";
+  F("mgr-sprite-count").textContent=ch?t("sprite_count",{n:(ch.portraits||[]).length}):t("unsaved");
+  F("mgr-sprite-hint").textContent=isNew?t("sprite_hint_new"):t("sprite_hint_edit");
 }
 function loadCharIntoEditor(charId){
   resetDeleteArm();
@@ -2260,8 +2872,8 @@ function loadCharIntoEditor(charId){
   let ch=mgrFindChar(mgrSelectedId);
   renderMgrSidebar();
   if(!ch){
-    F("mgr-header-title").textContent="\u89D2\u8272\u5361\u7BA1\u7406 \xB7 \u65B0\u5EFA\u89D2\u8272";
-    F("mgr-card-id-badge").textContent="\u65B0\u5EFA";
+    F("mgr-header-title").textContent=t("mgr_title_new");
+    F("mgr-card-id-badge").textContent=t("badge_new");
     F("inp-name").value="";
     F("inp-fullname").value="";
     F("inp-default-user").value="";
@@ -2281,11 +2893,11 @@ function loadCharIntoEditor(charId){
     F("btn-mgr-delete").style.display="none";
     F("btn-mgr-import-overwrite").style.display="none";
     F("btn-mgr-export").style.display="none";
-    F("btn-modal-submit").textContent="\u521B\u5EFA\u89D2\u8272\u5361";
+    F("btn-modal-submit").textContent=t("btn_create_card");
     setTimeout(()=>F("inp-name").focus(),30);
     return;
   }
-  F("mgr-header-title").textContent=`\u89D2\u8272\u5361\u7BA1\u7406 \xB7 ${ch.name}`;
+  F("mgr-header-title").textContent=t("mgr_title_char",{name:ch.name});
   F("mgr-card-id-badge").textContent=`ID: ${ch.id}`;
   F("inp-name").value=ch.name||"";
   F("inp-fullname").value=ch.full_name||"";
@@ -2306,7 +2918,7 @@ function loadCharIntoEditor(charId){
   F("btn-mgr-delete").style.display="";
   F("btn-mgr-import-overwrite").style.display="";
   F("btn-mgr-export").style.display="";
-  F("btn-modal-submit").textContent="\u4FDD\u5B58\u89D2\u8272\u5361";
+  F("btn-modal-submit").textContent=t("btn_save_card");
 }
 function openManager(targetCharId,tab){
   mgrOpen=!0;
@@ -2369,12 +2981,12 @@ function renderPickerGrid(){
     let emp=document.createElement("div");
     emp.className="pick-empty";
     let txt=document.createElement("div");
-    txt.textContent=(Y.characters||[]).length?"\u6CA1\u6709\u5339\u914D\u7684\u89D2\u8272":"\u89D2\u8272\u5E93\u4E3A\u7A7A\uFF0C\u5148\u65B0\u5EFA\u6216\u5BFC\u5165\u4E00\u5F20\u89D2\u8272\u5361\u5427\u3002";
+    txt.textContent=(Y.characters||[]).length?t("pick_empty_nomatch"):t("pick_empty_lib");
     emp.appendChild(txt);
     let btn=document.createElement("button");
     btn.type="button";
     btn.className="primary-btn";
-    btn.textContent="+ \u65B0\u5EFA / \u5BFC\u5165\u89D2\u8272";
+    btn.textContent=t("pick_empty_add");
     btn.addEventListener("click",()=>openManager(null));
     emp.appendChild(btn);
     grid.appendChild(emp);
@@ -2411,13 +3023,13 @@ function renderPickerGrid(){
     let expBtn=document.createElement("button");
     expBtn.type="button";
     expBtn.className="pick-edit-btn";
-    expBtn.title="\u5BFC\u51FA\u89D2\u8272\u5361\uFF08PNG / JSON\uFF09";
+    expBtn.title=t("pick_card_export_tip");
     expBtn.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7.5L8 10.5L11 7.5"/><path d="M2.5 12.5h11"/></svg>';
     expBtn.addEventListener("click",ev=>{ev.stopPropagation();openExportMenu(ch.id,expBtn)});
     let editBtn=document.createElement("button");
     editBtn.type="button";
     editBtn.className="pick-edit-btn";
-    editBtn.title="\u7F16\u8F91\u89D2\u8272\u5361";
+    editBtn.title=t("pick_card_edit_tip");
     editBtn.textContent="\u270E";
     editBtn.addEventListener("click",ev=>{ev.stopPropagation();openManager(ch.id)});
     actBox.appendChild(expBtn);
@@ -2433,7 +3045,7 @@ function renderPickerGrid(){
     let sub=document.createElement("div");
     sub.className="pick-card-sub";
     let gCnt=(ch.greetings||[]).length;
-    let tag=ch.has_card_content?`${gCnt}\u5F00\u573A\xB7~${(ch.token_estimate&&ch.token_estimate.total||0)}t`:"\u672A\u586B\u8BBE\u5B9A";
+    let tag=ch.has_card_content?t("pick_card_sub_card",{g:gCnt,tok:(ch.token_estimate&&ch.token_estimate.total||0)}):t("pick_card_sub_nocard");
     sub.textContent=ch.subtitle?`${ch.subtitle} \xB7 ${tag}`:tag;
     foot.appendChild(nm);
     foot.appendChild(sub);
@@ -2466,6 +3078,15 @@ function renderPickerGreeting(){
   }
   updatePickerTokenMeter();
 }
+function updatePickBannerMeta(ch){
+  let bits=[];
+  if(ch.worldbook)bits.push(t("banner_has_wb"));
+  if(ch.description)bits.push(t("banner_has_desc"));
+  if(ch.mes_example)bits.push(t("banner_has_ex"));
+  let tok=ch.token_estimate&&ch.token_estimate.total||0;
+  bits.push(t("banner_static_tok",{tok:tok.toLocaleString()}));
+  F("pick-banner-meta").textContent=bits.join(" \xB7 ");
+}
 function openPickerStep2(charId){
   let ch=mgrFindChar(charId);
   if(!ch)return;
@@ -2475,15 +3096,9 @@ function openPickerStep2(charId){
   pickSelectedLoreIds=[];
   F("picker-step1").style.display="none";
   F("picker-step2").style.display="flex";
-  F("pick-step2-title").textContent=`${ch.name} \xB7 \u9009\u62E9\u5F00\u573A\u767D`;
+  F("pick-step2-title").textContent=t("pick_step2_title",{name:ch.name});
   F("pick-banner-name").textContent=ch.name||ch.full_name;
-  let bits=[];
-  if(ch.worldbook)bits.push("\u542B\u4E16\u754C\u4E66");
-  if(ch.description)bits.push("\u542B\u89D2\u8272\u8BBE\u5B9A");
-  if(ch.mes_example)bits.push("\u542B\u53C2\u8003\u5BF9\u8BDD");
-  let tok=ch.token_estimate&&ch.token_estimate.total||0;
-  bits.push(`\u9759\u6001\u5C42 ~${tok.toLocaleString()} tok`);
-  F("pick-banner-meta").textContent=bits.join(" \xB7 ");
+  updatePickBannerMeta(ch);
 
   let avBox=F("pick-banner-av");
   avBox.style.background=ch.accent||"#a78bfa";
@@ -2520,7 +3135,7 @@ async function handleLoreJsonImportFile(file){
         arguments:{json_text:text,filename:file.name||""},
       });
       if(res&&res.isError){
-        Ke(res.content&&res.content[0]&&res.content[0].text||"\u5BFC\u5165\u4E16\u754C\u4E66 JSON \u5931\u8D25");
+        Ke(res.content&&res.content[0]&&res.content[0].text||t("toast_lore_import_fail"));
         return;
       }
       let sc=res&&res.structuredContent;
@@ -2528,22 +3143,22 @@ async function handleLoreJsonImportFile(file){
       let lb=sc&&sc.lorebook;
       if(lb){
         loreSelectedId=lb.id;
-        F("mgr-header-title").textContent=`\u804A\u5929\u4E16\u754C\u4E66 \xB7 ${lb.title}`;
+        F("mgr-header-title").textContent=t("lore_title_edit",{title:lb.title});
         F("lore-id-badge").textContent=`ID: ${lb.id}`;
         F("inp-lore-title").value=lb.title||"";
         F("inp-lore-tags").value=(lb.tags||[]).join(", ");
         F("inp-lore-content").disabled=!1;
         F("inp-lore-content").value=lb.content||"";
         F("btn-lore-delete").style.display="";
-        F("btn-lore-submit").textContent="\u4FDD\u5B58\u4E16\u754C\u4E66";
+        F("btn-lore-submit").textContent=t("btn_save_lore");
         updateLoreContentCounter();
       }
       renderMgrLoreSidebar();
       if(pickerOpen&&F("picker-step2").style.display!=="none")renderPickerLoreChips();
       let cnt=sc&&sc.entry_count||1;
-      Ke(`\u5DF2\u5BFC\u5165\u804A\u5929\u4E16\u754C\u4E66\uFF1A${lb?lb.title:""}\uFF08\u5408\u5E76 ${cnt} \u6761\uFF09`);
+      Ke(t("toast_lore_imported",{title:lb?lb.title:"",n:cnt}));
     }catch{
-      Ke("\u5BFC\u5165\u9152\u9986\u4E16\u754C\u4E66 JSON \u5931\u8D25");
+      Ke(t("toast_lore_import_fail"));
     }
   };
   reader.readAsText(file,"utf-8");
@@ -2594,11 +3209,11 @@ async function handleInjectVolume1(){
       },
     });
     if(res&&res.isError){
-      Ke(res.content&&res.content[0]&&res.content[0].text||"\u62FC\u88C5\u516D\u5C42 XML \u5931\u8D25");
+      Ke(res.content&&res.content[0]&&res.content[0].text||t("toast_xml_fail"));
       return;
     }
     let sc=res&&res.structuredContent;
-    if(!sc||!sc.xml){Ke("\u62FC\u88C5\u7ED3\u679C\u4E3A\u7A7A");return}
+    if(!sc||!sc.xml){Ke(t("toast_xml_empty"));return}
 
     let copied=!!sc.copied;
     if(!copied){
@@ -2616,12 +3231,12 @@ async function handleInjectVolume1(){
     }
 
     if(copied){
-      Ke(isGlobalSurface?`\u5DF2\u590D\u5236\u516D\u5C42 XML\uFF08~${(sc.est_tokens||0).toLocaleString()} tok\uFF09\uFF0C\u8BF7\u5207\u5230\u300C\u65B0\u5EFA\u5BF9\u8BDD\u300D\u6309 Ctrl+V \u7C98\u8D34\u53D1\u9001`:`\u5DF2\u590D\u5236\u516D\u5C42 XML\uFF08~${(sc.est_tokens||0).toLocaleString()} tok\uFF09\uFF0C\u8BF7\u6309 Ctrl+V \u7C98\u8D34\u540E\u53D1\u9001`);
+      Ke(isGlobalSurface?t("toast_xml_copied_global",{tok:(sc.est_tokens||0).toLocaleString()}):t("toast_xml_copied_pane",{tok:(sc.est_tokens||0).toLocaleString()}));
     }else{
       openCopyFallback(sc.xml);
     }
   }catch{
-    Ke("\u62FC\u88C5\u516D\u5C42 XML \u5931\u8D25");
+    Ke(t("toast_xml_fail"));
   }finally{
     btn.disabled=!1;
   }
@@ -2629,7 +3244,7 @@ async function handleInjectVolume1(){
 async function handleSaveCharacterCard(e){
   e.preventDefault();
   let name=F("inp-name").value.trim();
-  if(!name){Ke("\u8BF7\u8F93\u5165\u89D2\u8272\u7B80\u79F0");F("inp-name").focus();return}
+  if(!name){Ke(t("toast_name_req"));F("inp-name").focus();return}
   let convId=Y.active_session&&Y.active_session.conversation_id||"";
   let btn=F("btn-modal-submit");
   btn.disabled=!0;
@@ -2655,17 +3270,17 @@ async function handleSaveCharacterCard(e){
     };
     let res=await at.callServerTool({name:"save_character_card",arguments:payload});
     if(res&&res.isError){
-      Ke(res.content&&res.content[0]&&res.content[0].text||"\u4FDD\u5B58\u5931\u8D25");
+      Ke(res.content&&res.content[0]&&res.content[0].text||t("toast_save_fail"));
       return;
     }
     let sc=res&&res.structuredContent;
-    if(sc&&sc.state)Y=sc.state;
+    if(sc&&sc.state){Y=sc.state;syncUiLangFromState(Y)}
     let savedId=sc&&sc.character&&sc.character.id||mgrSelectedId;
     td="";
     loadCharIntoEditor(savedId);
-    Ke(`\u5DF2\u4FDD\u5B58\u89D2\u8272\u5361\uFF1A${name}`);
+    Ke(t("toast_card_saved",{name}));
   }catch{
-    Ke("\u4FDD\u5B58\u89D2\u8272\u5361\u5931\u8D25");
+    Ke(t("toast_card_save_fail"));
   }finally{
     btn.disabled=!1;
   }
@@ -2769,54 +3384,55 @@ async function handleExportCharacterCard(charId,format,triggerBtn){
     if(fmt==="png"){
       let coverFile=ch&&(ch.avatar_filename||ch.default_sprite_filename||(ch.portraits&&ch.portraits[0]&&ch.portraits[0].filename))||"";
       if(!coverFile||!/\.png$/i.test(coverFile)){
-        Ke("\u6B63\u5728\u751F\u6210 PNG \u5C01\u9762...");
+        Ke(t("toast_png_cover_gen"));
         args.cover_png_data_url=await buildCoverPngDataUrl(ch);
       }
     }
     let res=await at.callServerTool({name:"export_character_json",arguments:args});
     let sc=res&&res.structuredContent;
     if(fmt==="png"&&sc&&sc.need_cover_png&&!args.cover_png_data_url){
-      Ke("\u6B63\u5728\u8F6C\u7801 PNG \u5C01\u9762...");
+      Ke(t("toast_png_cover_conv"));
       args.cover_png_data_url=await buildCoverPngDataUrl(ch);
       res=await at.callServerTool({name:"export_character_json",arguments:args});
       sc=res&&res.structuredContent;
     }
     if(res&&res.isError){
-      Ke(res.content&&res.content[0]&&res.content[0].text||"\u5BFC\u51FA\u89D2\u8272\u5361\u5931\u8D25");
+      Ke(res.content&&res.content[0]&&res.content[0].text||t("toast_export_fail"));
       return;
     }
     if(sc&&sc.filename){
-      Ke(`\u5DF2\u5BFC\u51FA\uFF1A${sc.filename}`);
+      Ke(t("toast_exported_file",{file:sc.filename}));
     }else{
-      Ke(fmt==="png"?"\u5DF2\u5BFC\u51FA PNG \u89D2\u8272\u5361":"\u5DF2\u5BFC\u51FA\u89D2\u8272\u5361 JSON");
+      Ke(fmt==="png"?t("toast_exported_png"):t("toast_exported_json"));
     }
   }catch{
-    Ke("\u5BFC\u51FA\u89D2\u8272\u5361\u5931\u8D25");
+    Ke(t("toast_export_fail"));
   }finally{
     if(btn)btn.disabled=!1;
   }
 }
 async function handleRefreshPicker(){
   let btn=F("btn-pick-refresh");
-  if(btn){btn.disabled=!0;btn.textContent="\u5237\u65B0\u4E2D..."}
+  if(btn){btn.disabled=!0;btn.textContent=t("pick_refreshing")}
   try{
     imgCache.clear();
     td="";
     let e={},r=at.getHostContext();
     r&&(e.hostContext=r);
-    let t=await at.callServerTool({name:"get_state",arguments:e});
-    if(t&&t.structuredContent){
-      Y=t.structuredContent;
+    let res=await at.callServerTool({name:"get_state",arguments:e});
+    if(res&&res.structuredContent){
+      Y=res.structuredContent;
+      syncUiLangFromState(Y);
       renderPickerGrid();
       if(!isGlobalSurface)await ka();
-      Ke("\u5DF2\u5237\u65B0\u89D2\u8272\u5E93");
+      Ke(t("toast_refreshed"));
     }else{
-      Ke("\u5237\u65B0\u5931\u8D25");
+      Ke(t("toast_refresh_fail"));
     }
   }catch{
-    Ke("\u5237\u65B0\u5931\u8D25");
+    Ke(t("toast_refresh_fail"));
   }finally{
-    if(btn){btn.disabled=!1;btn.textContent="\u21BB \u5237\u65B0"}
+    if(btn){btn.disabled=!1;btn.textContent=t("pick_refresh")}
   }
 }
 async function handleDeleteCharacterCard(){
@@ -2825,7 +3441,7 @@ async function handleDeleteCharacterCard(){
   if(!mgrDeleteArmed){
     mgrDeleteArmed=!0;
     btn.classList.add("armed");
-    btn.textContent="\u786E\u8BA4\u5220\u9664\uFF1F";
+    btn.textContent=t("delete_confirm");
     mgrDeleteTimer=setTimeout(resetDeleteArm,3200);
     return;
   }
@@ -2833,11 +3449,11 @@ async function handleDeleteCharacterCard(){
   let convId=Y.active_session&&Y.active_session.conversation_id||"";
   try{
     let res=await at.callServerTool({name:"delete_character_card",arguments:{character_id:mgrSelectedId,...(convId?{conversation_id:convId}:{})}});
-    if(res&&res.isError){Ke("\u5220\u9664\u5931\u8D25");return}
+    if(res&&res.isError){Ke(t("toast_del_fail"));return}
     let sc=res&&res.structuredContent;
-    if(sc&&sc.state)Y=sc.state;
+    if(sc&&sc.state){Y=sc.state;syncUiLangFromState(Y)}
     if(sc&&sc.deleted===!1){
-      Ke("\u672A\u627E\u5230\u53EF\u5220\u9664\u7684\u89D2\u8272\u5361");
+      Ke(t("toast_del_not_found"));
       return;
     }
     td="";
@@ -2845,19 +3461,19 @@ async function handleDeleteCharacterCard(){
     loadCharIntoEditor(nextId);
     if(pickerOpen)renderPickerGrid();
     if(!isGlobalSurface)await ka();
-    Ke("\u5DF2\u5220\u9664\u89D2\u8272\u5361\uFF08\u7ACB\u7ED8\u56FE\u7247\u5DF2\u4FDD\u7559\uFF09");
+    Ke(t("toast_card_deleted"));
   }catch{
-    Ke("\u5220\u9664\u89D2\u8272\u5361\u5931\u8D25");
+    Ke(t("toast_card_del_fail"));
   }
 }
 async function handleMgrSpriteUpload(file){
-  if(!file||!file.type.startsWith("image/")){Ke("\u8BF7\u9009\u62E9\u56FE\u7247\u6587\u4EF6");return}
+  if(!file||!file.type.startsWith("image/")){Ke(t("toast_select_img"));return}
   let ch=mgrFindChar(mgrSelectedId);
-  if(!ch){Ke("\u8BF7\u5148\u4FDD\u5B58\u89D2\u8272\u5361\u518D\u4E0A\u4F20\u56FE\u7247");return}
+  if(!ch){Ke(t("toast_save_first"));return}
   let reader=new FileReader;
   reader.onload=async()=>{
     try{
-      Ke(`\u6B63\u5728\u4E0A\u4F20 ${file.name}...`);
+      Ke(t("toast_uploading",{name:file.name}));
       let convId=Y.active_session&&Y.active_session.conversation_id||"";
       let res=await at.callServerTool({
         name:"upload_portrait",
@@ -2870,9 +3486,9 @@ async function handleMgrSpriteUpload(file){
           ...(convId?{conversation_id:convId}:{}),
         },
       });
-      if(res&&res.isError){Ke(res.content&&res.content[0]&&res.content[0].text||"\u4E0A\u4F20\u5931\u8D25");return}
+      if(res&&res.isError){Ke(res.content&&res.content[0]&&res.content[0].text||t("toast_upload_fail"));return}
       let sc=res&&res.structuredContent;
-      if(sc&&sc.state)Y=sc.state;
+      if(sc&&sc.state){Y=sc.state;syncUiLangFromState(Y)}
       let updated=mgrFindChar(ch.id);
       if(updated){
         populateSpriteSelects(updated);
@@ -2881,9 +3497,9 @@ async function handleMgrSpriteUpload(file){
         await updateMgrSpritePreviews(updated);
         renderMgrSidebar();
       }
-      Ke(mgrUploadTarget==="avatar"?`\u5DF2\u8BBE\u4E3A\u5934\u50CF\uFF1A${sc.saved_filename}`:`\u5DF2\u8BBE\u4E3A\u9ED8\u8BA4\u7ACB\u7ED8\uFF1A${sc.saved_filename}`);
+      Ke(mgrUploadTarget==="avatar"?t("toast_set_avatar_ok",{file:sc.saved_filename}):t("toast_set_default_ok",{file:sc.saved_filename}));
     }catch{
-      Ke("\u4E0A\u4F20\u56FE\u7247\u5931\u8D25");
+      Ke(t("toast_upload_img_fail"));
     }
   };
   reader.readAsDataURL(file);
@@ -2897,7 +3513,7 @@ async function handleJsonImportFile(file){
       let convId=Y.active_session&&Y.active_session.conversation_id||"";
       let res;
       if(isPng){
-        Ke(`\u6B63\u5728\u89E3\u6790 PNG \u89D2\u8272\u5361 ${file.name}...`);
+        Ke(t("toast_parsing_png",{name:file.name}));
         let args={
           png_data_url:String(reader.result||""),
           filename:file.name||"card.png",
@@ -2916,11 +3532,11 @@ async function handleJsonImportFile(file){
         res=await at.callServerTool({name:"import_character_json",arguments:args});
       }
       if(res&&res.isError){
-        Ke(res.content&&res.content[0]&&res.content[0].text||(isPng?"\u5BFC\u5165 PNG \u89D2\u8272\u5361\u5931\u8D25":"\u5BFC\u5165 JSON \u5931\u8D25"));
+        Ke(res.content&&res.content[0]&&res.content[0].text||(isPng?t("toast_import_png_fail"):t("toast_import_json_fail")));
         return;
       }
       let sc=res&&res.structuredContent;
-      if(sc&&sc.state)Y=sc.state;
+      if(sc&&sc.state){Y=sc.state;syncUiLangFromState(Y)}
       if(isPng)imgCache.clear();
       let cid=sc&&sc.character&&sc.character.id||mgrSelectedId;
       td="";
@@ -2932,9 +3548,9 @@ async function handleJsonImportFile(file){
       }else if(!mgrOpen){
         ka();
       }
-      Ke(`\u5DF2\u5BFC\u5165\u89D2\u8272\u5361\uFF1A${sc.character.name||sc.character.full_name}`);
+      Ke(t("toast_card_imported",{name:sc.character.name||sc.character.full_name}));
     }catch{
-      Ke(isPng?"\u5BFC\u5165\u9152\u9986 PNG \u5931\u8D25":"\u5BFC\u5165\u9152\u9986 JSON \u5931\u8D25");
+      Ke(isPng?t("toast_import_png_fail"):t("toast_import_json_fail"));
     }
   };
   if(isPng){
@@ -2944,6 +3560,7 @@ async function handleJsonImportFile(file){
   }
 }
 function DT(){
+  F("btn-lang-toggle")&&F("btn-lang-toggle").addEventListener("click",handleToggleUiLang);
   F("btn-pick-char").addEventListener("click",()=>openPicker());
   F("btn-pick-close1").addEventListener("click",closePicker);
   F("btn-pick-close2").addEventListener("click",closePicker);
@@ -2965,7 +3582,7 @@ function DT(){
   F("pick-greeting-text").addEventListener("input",()=>{pickGreetEdited=!0;F("pick-greet-default-pill").classList.remove("show");updatePickerTokenMeter()});
   F("btn-pick-inject").addEventListener("click",handleInjectVolume1);
   F("btn-copy-fb-close").addEventListener("click",()=>F("copy-fallback-modal").classList.remove("open"));
-  F("btn-copy-fb-select").addEventListener("click",()=>{let el=F("copy-fallback-text");el.focus();el.select();try{document.execCommand("copy");Ke("\u5DF2\u590D\u5236\u5230\u526A\u8D34\u677F")}catch{Ke("\u5DF2\u5168\u9009\uFF0C\u8BF7\u6309 Ctrl+C \u590D\u5236")}});
+  F("btn-copy-fb-select").addEventListener("click",()=>{let el=F("copy-fallback-text");el.focus();el.select();try{document.execCommand("copy");Ke(t("toast_copied_clip"))}catch{Ke(t("toast_selected_copy"))}});
   F("btn-lore-import").addEventListener("click",()=>F("lore-json-input").click());
   F("lore-json-input").addEventListener("change",o=>{let f=o.target.files&&o.target.files[0];f&&handleLoreJsonImportFile(f);o.target.value=""});
   F("btn-add-char").addEventListener("click",()=>openManager());
@@ -3007,7 +3624,7 @@ function DT(){
     let ch=mgrFindChar(mgrSelectedId);
     if(!ch)return;
     await at.callServerTool({name:"open_portraits_folder",arguments:{character_id:ch.id}});
-    Ke("\u5DF2\u6253\u5F00\u89D2\u8272\u7ACB\u7ED8\u76EE\u5F55");
+    Ke(t("toast_opened_char_folder"));
   });
   ["inp-desc","inp-wb","inp-example"].forEach(id=>F(id).addEventListener("input",updateMgrTokenMeter));
   F("inp-greeting").addEventListener("input",()=>{
@@ -3027,7 +3644,7 @@ function DT(){
     mgrGreetings.unshift(chosen);
     mgrGreetIdx=0;
     renderMgrGreetings();
-    Ke("\u5DF2\u8BBE\u4E3A\u9ED8\u8BA4\u5F00\u573A\u767D\uFF08\u8BB0\u5F97\u70B9\u51FB\u4FDD\u5B58\uFF09");
+    Ke(t("toast_set_default_greet"));
   });
   F("btn-greet-del").addEventListener("click",()=>{
     if(mgrGreetings.length===0)return;
@@ -3038,16 +3655,16 @@ function DT(){
   document.querySelectorAll(".swatch").forEach(o=>{o.addEventListener("click",()=>setSwatchColor(o.dataset.color||"#a78bfa"))});
   F("btn-mode").addEventListener("click",()=>{let o=Y.prefs.mode==="auto"?"manual":"auto",n={mode:o,enabled:!0,cleared:!1};if(o==="manual"&&!Y.prefs.manual_character_id&&Y.characters.length){let i=(Y.binding&&Y.binding.character_id)||(Y.active_session&&Y.active_session.character_id);n.manual_character_id=i||Y.characters[0].id}un(n)});
   F("sel-char").addEventListener("change",o=>{un({mode:"manual",enabled:!0,cleared:!1,manual_character_id:o.target.value})});
-  F("btn-clear-sel").addEventListener("click",async()=>{let isRpConv=!!((Y.binding&&Y.binding.character_id)||(Y.active_session&&Y.active_session.is_rp&&Y.active_session.character_id));previewCharId=null;previewConvId=null;td="";await un({mode:"auto",manual_character_id:null,cleared:isRpConv,enabled:!0});Ke(isRpConv?"\u5DF2\u6E05\u7A7A\u7ACB\u7ED8\uFF08\u89D2\u8272\u7ED1\u5B9A\u5DF2\u4FDD\u7559\uFF09":"\u5DF2\u6E05\u7A7A\u7ACB\u7ED8\u9009\u62E9")});
+  F("btn-clear-sel").addEventListener("click",async()=>{let isRpConv=!!((Y.binding&&Y.binding.character_id)||(Y.active_session&&Y.active_session.is_rp&&Y.active_session.character_id));previewCharId=null;previewConvId=null;td="";await un({mode:"auto",manual_character_id:null,cleared:isRpConv,enabled:!0});Ke(isRpConv?t("toast_cleared_bound"):t("toast_cleared_sel"))});
   F("sel-portrait").addEventListener("change",o=>{let n=nd();n&&handlePortraitSwitch(n,o.target.value)});
   F("btn-fit").addEventListener("click",()=>{let o=Y.prefs.fit==="cover"?"contain":"cover";un({fit:o})});
   let e=()=>F("file-input").click();
   F("btn-upload").addEventListener("click",e);
   F("btn-empty-upload").addEventListener("click",e);
   F("file-input").addEventListener("change",o=>{let n=o.target.files&&o.target.files[0];n&&Wz(n),o.target.value=""});
-  let t=async()=>{let o=nd();await at.callServerTool({name:"open_portraits_folder",arguments:{character_id:o?o.id:""}}),Ke("\u5DF2\u6253\u5F00\u672C\u5730\u7ACB\u7ED8\u76EE\u5F55")};
-  F("btn-folder").addEventListener("click",t);
-  F("btn-empty-folder").addEventListener("click",t);
+  let openDirFn=async()=>{let o=nd();await at.callServerTool({name:"open_portraits_folder",arguments:{character_id:o?o.id:""}}),Ke(t("toast_opened_folder"))};
+  F("btn-folder").addEventListener("click",openDirFn);
+  F("btn-empty-folder").addEventListener("click",openDirFn);
   let imgEl=F("portrait-img");
   imgEl&&imgEl.addEventListener("load",()=>{curTopBlank=detectTopBlankRatio(imgEl,td,curFilename),lastLayoutKey="",scheduleLayout()});
   window.addEventListener("resize",scheduleLayout);
@@ -3091,9 +3708,9 @@ function applyHostTopInset(hc){
   document.documentElement.style.setProperty("--host-top-inset",`${inset}px`);
   document.body.classList.toggle("global-surface",!!isGlobalSurface);
 }
-at.ontoolresult=e=>{let sc=e&&e.structuredContent;if(!sc)return;if(Array.isArray(sc.characters)){Y=sc;mgrOpen||pickerOpen||ka()}else if(sc.ready){mgrOpen||pickerOpen||Gz()}};
+at.ontoolresult=e=>{let sc=e&&e.structuredContent;if(!sc)return;if(Array.isArray(sc.characters)){Y=sc;syncUiLangFromState(Y);mgrOpen||pickerOpen||ka()}else if(sc.ready){mgrOpen||pickerOpen||Gz()}};
 at.onhostcontextchanged=e=>{e&&e.theme&&zv(e.theme),e&&e.styles&&e.styles.variables&&kv(e.styles.variables),applyHostTopInset(e),mgrOpen||pickerOpen||Gz()};
-async function LT(){DT(),await at.connect();let caps=at.getHostCapabilities();isGlobalSurface=!!(caps&&!caps.message&&!caps.updateModelContext);let e=at.getHostContext();e&&e.theme&&zv(e.theme),e&&e.styles&&e.styles.variables&&kv(e.styles.variables),applyHostTopInset(e),await Gz(),isGlobalSurface&&!globalAutoOpened&&(globalAutoOpened=!0,openPicker()),jT=setInterval(()=>{document.hidden||mgrOpen||pickerOpen||Gz()},2500)}
+async function LT(){applyI18n(),DT(),await at.connect();let caps=at.getHostCapabilities();isGlobalSurface=!!(caps&&!caps.message&&!caps.updateModelContext);let e=at.getHostContext();e&&e.theme&&zv(e.theme),e&&e.styles&&e.styles.variables&&kv(e.styles.variables),applyHostTopInset(e),await Gz(),isGlobalSurface&&!globalAutoOpened&&(globalAutoOpened=!0,openPicker()),jT=setInterval(()=>{document.hidden||mgrOpen||pickerOpen||Gz()},2500)}
 LT()});export default MT();
 /*! Bundled license information:
 

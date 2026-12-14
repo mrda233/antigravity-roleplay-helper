@@ -97,6 +97,86 @@ def _characters_config_path(data_dir: Path) -> Path:
     return data_dir / "characters.json"
 
 
+def _ui_settings_path(data_dir: Path) -> Path:
+    return data_dir / "ui_settings.json"
+
+
+def detect_system_ui_lang() -> str:
+    """
+    Detect the host OS display language (independent of Antigravity's English-only UI).
+    Returns 'zh' for Chinese OS locales, otherwise 'en'.
+    """
+    if os.name == "nt":
+        try:
+            import ctypes
+            lang_id = int(ctypes.windll.kernel32.GetUserDefaultUILanguage())
+            if lang_id:
+                return "zh" if (lang_id & 0x3FF) == 0x04 else "en"
+        except Exception:
+            pass
+        try:
+            import ctypes
+            buf = ctypes.create_unicode_buffer(85)
+            if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85):
+                loc_name = (buf.value or "").strip().lower()
+                if loc_name:
+                    return "zh" if loc_name.startswith("zh") else "en"
+        except Exception:
+            pass
+    elif sys.platform == "darwin":
+        try:
+            import subprocess
+            out = subprocess.check_output(
+                ["defaults", "read", "-g", "AppleLanguages"],
+                stderr=subprocess.DEVNULL,
+                timeout=1.5,
+            ).decode("utf-8", errors="ignore").lower()
+            m = re.search(r'"([a-z]{2,3}(?:-[a-z0-9]+)*)"', out)
+            if m:
+                return "zh" if m.group(1).startswith("zh") else "en"
+        except Exception:
+            pass
+
+    for env_key in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
+        val = (os.environ.get(env_key) or "").strip().lower()
+        if val and val not in ("c", "posix"):
+            first = val.split(":")[0]
+            return "zh" if first.startswith("zh") else "en"
+
+    try:
+        import locale
+        loc = locale.getlocale()[0] or ""
+        if loc:
+            return "zh" if loc.lower().startswith("zh") else "en"
+    except Exception:
+        pass
+    return "en"
+
+
+def load_ui_settings(data_dir: Path) -> Dict[str, Any]:
+    """Load persisted UI language preference from PLUGIN_DATA/ui_settings.json."""
+    raw = _read_json(_ui_settings_path(data_dir), {})
+    pref = str(raw.get("ui_lang") or "auto").strip().lower() if isinstance(raw, dict) else "auto"
+    if pref not in ("auto", "zh", "en"):
+        pref = "auto"
+    sys_lang = detect_system_ui_lang()
+    effective = sys_lang if pref == "auto" else pref
+    return {
+        "ui_lang": effective,
+        "ui_lang_pref": pref,
+        "system_lang": sys_lang,
+    }
+
+
+def save_ui_lang(data_dir: Path, ui_lang: str) -> Dict[str, Any]:
+    """Persist UI language preference ('auto' | 'zh' | 'en') atomically under PLUGIN_DATA."""
+    pref = str(ui_lang or "auto").strip().lower()
+    if pref not in ("auto", "zh", "en"):
+        pref = "auto"
+    _write_json_atomic(_ui_settings_path(data_dir), {"ui_lang": pref})
+    return load_ui_settings(data_dir)
+
+
 def _portraits_root(data_dir: Path) -> Path:
     p = data_dir / "portraits"
     p.mkdir(parents=True, exist_ok=True)

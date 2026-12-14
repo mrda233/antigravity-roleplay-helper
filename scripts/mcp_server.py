@@ -136,10 +136,43 @@ def _copy_text_to_clipboard(text: str) -> Tuple[bool, str]:
 
 
 class PortraitServer:
+    _STORE_ERR_EN = {
+        "character_id 不能为空": "character_id is required",
+        "角色卡 JSON 必须为对象结构": "Character card JSON must be a JSON object",
+        "文件不是有效的 PNG 图片": "File is not a valid PNG image",
+        "PNG 数据块已截断或损坏": "PNG chunk is truncated or corrupted",
+        "PNG 缺少 IHDR 文件头": "PNG is missing IHDR header",
+        "空的酒馆元数据块": "Empty SillyTavern metadata chunk",
+        "无法解码 PNG 中的酒馆角色卡 JSON 数据": "Failed to decode character card JSON from PNG",
+        "该 PNG 图片不包含酒馆角色卡元数据（chara / ccv3）": "This PNG does not contain SillyTavern character metadata (chara / ccv3)",
+        "角色名不能为空": "Character name is required",
+        "lorebook_id 不能为空": "lorebook_id is required",
+        "世界书标题不能为空": "Lorebook title cannot be empty",
+        "世界书 JSON 顶层必须为对象": "Lorebook JSON root must be a JSON object",
+        "世界书正文为空": "Lorebook content is empty",
+        "未在 JSON 中找到有效的 entries 世界书条目列表": "No valid entries found in Lorebook JSON",
+        "世界书中没有已启用的非空条目": "No enabled non-empty entries found in Lorebook JSON",
+    }
+
     def __init__(self, plugin_root: Path, data_dir: Path) -> None:
         self.plugin_root = plugin_root
         self.data_dir = data_dir
         self.html_path = plugin_root / "ui" / "portrait_app.html"
+
+    def _ui_settings(self) -> Dict[str, Any]:
+        return detector.load_ui_settings(self.data_dir)
+
+    def _ui_lang(self) -> str:
+        return self._ui_settings()["ui_lang"]
+
+    def _t(self, zh: str, en: str) -> str:
+        return en if self._ui_lang() == "en" else zh
+
+    def _localize_err(self, err: Any) -> str:
+        msg = str(err)
+        if self._ui_lang() == "en":
+            return self._STORE_ERR_EN.get(msg, msg)
+        return msg
 
     def _build_state(self, session_override: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         characters = detector.load_character_library(self.plugin_root, self.data_dir)
@@ -177,12 +210,16 @@ class PortraitServer:
 
         prefs = detector.load_prefs(self.data_dir, conversation_id=conv_id)
         chat_lorebooks = lorebook_store.list_lorebooks(self.data_dir)
+        ui_settings = self._ui_settings()
         return {
             "active_session": active,
             "binding": binding_view,
             "characters": characters,
             "chat_lorebooks": chat_lorebooks,
             "prefs": prefs,
+            "ui_lang": ui_settings["ui_lang"],
+            "ui_lang_pref": ui_settings["ui_lang_pref"],
+            "system_lang": ui_settings["system_lang"],
             "portraits_root": str(self.data_dir / "portraits"),
         }
 
@@ -237,9 +274,15 @@ class PortraitServer:
         state = self._build_state(session_override=tab_session)
         active = state["active_session"]
         if active.get("is_rp") and active.get("character_name"):
-            summary = f"RP 立绘面板已就绪（当前识别角色：{active['character_name']}）。"
+            summary = self._t(
+                f"RP 立绘面板已就绪（当前识别角色：{active['character_name']}）。",
+                f"RP portrait pane ready (detected character: {active['character_name']}).",
+            )
         else:
-            summary = "RP 立绘面板已就绪（当前为普通对话，立绘默认隐藏）。"
+            summary = self._t(
+                "RP 立绘面板已就绪（当前为普通对话，立绘默认隐藏）。",
+                "RP portrait pane ready (regular chat, portrait hidden by default).",
+            )
         # Keep the entrypoint CallToolResult tiny (<1 KB) so Antigravity can reliably
         # persist/restore aux_pane tabs even when the library has many large V2 cards.
         # Full character cards are hydrated immediately via the app-only get_state tool.
@@ -325,14 +368,14 @@ class PortraitServer:
         if not ch:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": f"未找到角色：{char_id}"}],
+                "content": [{"type": "text", "text": self._t(f"未找到角色：{char_id}", f"Character not found: {char_id}")}],
             }
 
         m = re.match(r"^data:(image/[a-zA-Z0-9.+-]+);base64,(.+)$", data_url, re.S)
         if not m:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "无效的图片数据格式"}],
+                "content": [{"type": "text", "text": self._t("无效的图片数据格式", "Invalid image data format")}],
             }
 
         mime, b64_body = m.group(1), m.group(2)
@@ -340,7 +383,7 @@ class PortraitServer:
         if len(raw) > 8 * 1024 * 1024:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "图片超过 8MB 上限，请压缩后再导入"}],
+                "content": [{"type": "text", "text": self._t("图片超过 8MB 上限，请压缩后再导入", "Image exceeds 8MB limit; please compress it first")}],
             }
 
         safe_name = re.sub(r'[\\/:*?"<>|\r\n\t]+', "_", Path(filename).name).strip()
@@ -391,7 +434,7 @@ class PortraitServer:
             )
         state = self._build_state(session_override=tab_session)
         return {
-            "content": [{"type": "text", "text": f"已导入立绘：{safe_name}"}],
+            "content": [{"type": "text", "text": self._t(f"已导入立绘：{safe_name}", f"Imported portrait: {safe_name}")}],
             "structuredContent": {
                 "saved_filename": safe_name,
                 "saved_ref": saved_ref,
@@ -406,6 +449,20 @@ class PortraitServer:
         return {
             "content": [{"type": "text", "text": "prefs_saved"}],
             "structuredContent": {"prefs": prefs},
+        }
+
+    def tool_set_ui_lang(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        ui_lang = str((args or {}).get("ui_lang") or "auto").strip().lower()
+        ui_settings = detector.save_ui_lang(self.data_dir, ui_lang)
+        # Notify MCP host so entrypoint titles (RP Library / RP Portrait) can refresh if supported
+        try:
+            _send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+            _send({"jsonrpc": "2.0", "method": "notifications/resources/list_changed"})
+        except Exception:
+            pass
+        return {
+            "content": [{"type": "text", "text": "ui_lang_saved"}],
+            "structuredContent": ui_settings,
         }
 
     def tool_set_conversation_sprite(self, args: Dict[str, Any], meta: Any = None) -> Dict[str, Any]:
@@ -433,7 +490,7 @@ class PortraitServer:
         if not ch:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": f"未找到角色：{char_id}"}],
+                "content": [{"type": "text", "text": self._t(f"未找到角色：{char_id}", f"Character not found: {char_id}")}],
             }
 
         target_ref: Optional[str] = None
@@ -452,7 +509,7 @@ class PortraitServer:
             if not target_filename:
                 return {
                     "isError": True,
-                    "content": [{"type": "text", "text": f"未找到立绘文件：{filename}"}],
+                    "content": [{"type": "text", "text": self._t(f"未找到立绘文件：{filename}", f"Portrait file not found: {filename}")}],
                 }
 
         persisted_to = "prefs"
@@ -482,7 +539,9 @@ class PortraitServer:
             "content": [
                 {
                     "type": "text",
-                    "text": "已恢复默认立绘" if target_ref is None else f"已切换当前对话立绘：{target_filename}",
+                    "text": self._t("已恢复默认立绘", "Restored default portrait")
+                    if target_ref is None
+                    else self._t(f"已切换当前对话立绘：{target_filename}", f"Switched portrait for this chat: {target_filename}"),
                 }
             ],
             "structuredContent": {
@@ -499,7 +558,7 @@ class PortraitServer:
         if not name:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "请输入角色简称"}],
+                "content": [{"type": "text", "text": self._t("请输入角色简称", "Please enter a character short name")}],
             }
         raw_aliases = (args or {}).get("aliases")
         if isinstance(raw_aliases, str):
@@ -525,7 +584,7 @@ class PortraitServer:
         tab_session = self._resolve_session_from_context(meta=meta) if conv_id else None
         state = self._build_state(session_override=tab_session)
         return {
-            "content": [{"type": "text", "text": f"已添加角色：{created['name']}"}],
+            "content": [{"type": "text", "text": self._t(f"已添加角色：{created['name']}", f"Added character: {created['name']}")}],
             "structuredContent": {
                 "character": created,
                 "state": state,
@@ -538,7 +597,7 @@ class PortraitServer:
         if not name:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "请输入角色简称"}],
+                "content": [{"type": "text", "text": self._t("请输入角色简称", "Please enter a character short name")}],
             }
 
         raw_aliases = payload.get("aliases")
@@ -597,7 +656,7 @@ class PortraitServer:
         tab_session = self._resolve_session_from_context(meta=meta) if conv_id else None
         state = self._build_state(session_override=tab_session)
         return {
-            "content": [{"type": "text", "text": f"已保存角色卡：{saved['name']}"}],
+            "content": [{"type": "text", "text": self._t(f"已保存角色卡：{saved['name']}", f"Saved character card: {saved['name']}")}],
             "structuredContent": {
                 "character": saved,
                 "state": state,
@@ -610,14 +669,21 @@ class PortraitServer:
         if not char_id:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "缺少 character_id"}],
+                "content": [{"type": "text", "text": self._t("缺少 character_id", "Missing character_id")}],
             }
         deleted = character_store.delete_character(self.data_dir, char_id)
         conv_id = self._extract_conv_id(meta) or self._extract_conv_id(payload.get("conversation_id"))
         tab_session = self._resolve_session_from_context(meta=meta) if conv_id else None
         state = self._build_state(session_override=tab_session)
         return {
-            "content": [{"type": "text", "text": "已删除角色卡" if deleted else "未找到对应角色卡"}],
+            "content": [
+                {
+                    "type": "text",
+                    "text": self._t("已删除角色卡", "Character card deleted")
+                    if deleted
+                    else self._t("未找到对应角色卡", "Character card not found"),
+                }
+            ],
             "structuredContent": {
                 "deleted": deleted,
                 "character_id": char_id,
@@ -633,19 +699,19 @@ class PortraitServer:
             if not json_text:
                 return {
                     "isError": True,
-                    "content": [{"type": "text", "text": "请提供有效的角色卡 JSON 内容"}],
+                    "content": [{"type": "text", "text": self._t("请提供有效的角色卡 JSON 内容", "Please provide valid character card JSON")}],
                 }
             try:
                 raw_obj = json.loads(json_text.lstrip("\ufeff"))
             except Exception as e:
                 return {
                     "isError": True,
-                    "content": [{"type": "text", "text": f"JSON 解析失败：{e}"}],
+                    "content": [{"type": "text", "text": self._t(f"JSON 解析失败：{e}", f"JSON parse error: {e}")}],
                 }
         if not isinstance(raw_obj, dict):
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "角色卡 JSON 顶层必须为对象"}],
+                "content": [{"type": "text", "text": self._t("角色卡 JSON 顶层必须为对象", "Character card JSON root must be an object")}],
             }
 
         target_id = str(payload.get("character_id") or "").strip() or None
@@ -663,7 +729,7 @@ class PortraitServer:
         tab_session = self._resolve_session_from_context(meta=meta) if conv_id else None
         state = self._build_state(session_override=tab_session)
         return {
-            "content": [{"type": "text", "text": f"已导入角色卡：{summary['name']}"}],
+            "content": [{"type": "text", "text": self._t(f"已导入角色卡：{summary['name']}", f"Imported character card: {summary['name']}")}],
             "structuredContent": {
                 "character": summary,
                 "state": state,
@@ -679,14 +745,14 @@ class PortraitServer:
         if not raw_b64:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "请提供有效的 PNG 角色卡文件"}],
+                "content": [{"type": "text", "text": self._t("请提供有效的 PNG 角色卡文件", "Please provide a valid PNG character card")}],
             }
         try:
             png_bytes = base64.b64decode(raw_b64)
         except Exception as e:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": f"PNG 数据解码失败：{e}"}],
+                "content": [{"type": "text", "text": self._t(f"PNG 数据解码失败：{e}", f"PNG decode error: {e}")}],
             }
 
         target_id = str(payload.get("character_id") or "").strip() or None
@@ -703,7 +769,7 @@ class PortraitServer:
         except Exception as e:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": str(e)}],
+                "content": [{"type": "text", "text": self._localize_err(e)}],
             }
 
         summary = character_store.build_ui_character_summary(
@@ -713,7 +779,7 @@ class PortraitServer:
         tab_session = self._resolve_session_from_context(meta=meta) if conv_id else None
         state = self._build_state(session_override=tab_session)
         return {
-            "content": [{"type": "text", "text": f"已导入 PNG 角色卡：{summary['name']}"}],
+            "content": [{"type": "text", "text": self._t(f"已导入 PNG 角色卡：{summary['name']}", f"Imported PNG character card: {summary['name']}")}],
             "structuredContent": {
                 "character": summary,
                 "saved_sprite": saved_sprite,
@@ -727,7 +793,7 @@ class PortraitServer:
         if not char_id:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "缺少 character_id"}],
+                "content": [{"type": "text", "text": self._t("缺少 character_id", "Missing character_id")}],
             }
 
         fmt = str(payload.get("format") or "json").strip().lower()
@@ -742,7 +808,7 @@ class PortraitServer:
         if not exported:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": f"未找到角色卡：{char_id}"}],
+                "content": [{"type": "text", "text": self._t(f"未找到角色卡：{char_id}", f"Character card not found: {char_id}")}],
             }
 
         suggested_name, export_obj = exported
@@ -765,7 +831,7 @@ class PortraitServer:
                 except Exception as e:
                     return {
                         "isError": True,
-                        "content": [{"type": "text", "text": f"封面 PNG 解码失败：{e}"}],
+                        "content": [{"type": "text", "text": self._t(f"封面 PNG 解码失败：{e}", f"Cover PNG decode error: {e}")}],
                     }
             else:
                 src_png = character_store.resolve_character_card_png_source(
@@ -778,7 +844,7 @@ class PortraitServer:
 
             if not png_bytes or not character_store.is_png_bytes(png_bytes):
                 return {
-                    "content": [{"type": "text", "text": "需要封面 PNG 数据"}],
+                    "content": [{"type": "text", "text": self._t("需要封面 PNG 数据", "Cover PNG data required")}],
                     "structuredContent": {
                         "exported": False,
                         "need_cover_png": True,
@@ -791,7 +857,7 @@ class PortraitServer:
             except Exception as e:
                 return {
                     "isError": True,
-                    "content": [{"type": "text", "text": f"生成 PNG 角色卡失败：{e}"}],
+                    "content": [{"type": "text", "text": self._t(f"生成 PNG 角色卡失败：{e}", f"Failed to build PNG card: {self._localize_err(e)}")}],
                 }
 
             target = out_dir / f"{stem}.png"
@@ -833,7 +899,7 @@ class PortraitServer:
                 revealed = False
 
         return {
-            "content": [{"type": "text", "text": f"已导出角色卡：{target}"}],
+            "content": [{"type": "text", "text": self._t(f"已导出角色卡：{target}", f"Exported character card: {target}")}],
             "structuredContent": {
                 "exported": True,
                 "format": fmt,
@@ -848,7 +914,7 @@ class PortraitServer:
         """Internal app tool: return lightweight metadata list only (never includes `content`)."""
         items = lorebook_store.list_lorebooks(self.data_dir)
         return {
-            "content": [{"type": "text", "text": f"共 {len(items)} 本聊天世界书"}],
+            "content": [{"type": "text", "text": self._t(f"共 {len(items)} 本聊天世界书", f"{len(items)} chat lorebooks")}],
             "structuredContent": {
                 "lorebooks": items,
             },
@@ -861,16 +927,16 @@ class PortraitServer:
         if not lid:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "缺少世界书 ID"}],
+                "content": [{"type": "text", "text": self._t("缺少世界书 ID", "Missing lorebook ID")}],
             }
         item = lorebook_store.get_lorebook(self.data_dir, lid)
         if not item:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": f"未找到聊天世界书：{lid}"}],
+                "content": [{"type": "text", "text": self._t(f"未找到聊天世界书：{lid}", f"Chat lorebook not found: {lid}")}],
             }
         return {
-            "content": [{"type": "text", "text": f"已加载聊天世界书：{item['title']}"}],
+            "content": [{"type": "text", "text": self._t(f"已加载聊天世界书：{item['title']}", f"Loaded chat lorebook: {item['title']}")}],
             "structuredContent": {
                 "lorebook": item,
             },
@@ -883,7 +949,7 @@ class PortraitServer:
         if not title:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "世界书标题不能为空"}],
+                "content": [{"type": "text", "text": self._t("世界书标题不能为空", "Lorebook title cannot be empty")}],
             }
         lid = str(payload.get("id") or payload.get("lorebook_id") or "").strip() or None
         content = str(payload.get("content") or "")
@@ -899,11 +965,11 @@ class PortraitServer:
         except Exception as e:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": str(e)}],
+                "content": [{"type": "text", "text": self._localize_err(e)}],
             }
         items = lorebook_store.list_lorebooks(self.data_dir)
         return {
-            "content": [{"type": "text", "text": f"已保存聊天世界书：{saved['title']}"}],
+            "content": [{"type": "text", "text": self._t(f"已保存聊天世界书：{saved['title']}", f"Saved chat lorebook: {saved['title']}")}],
             "structuredContent": {
                 "lorebook": saved,
                 "lorebooks": items,
@@ -917,12 +983,19 @@ class PortraitServer:
         if not lid:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "缺少世界书 ID"}],
+                "content": [{"type": "text", "text": self._t("缺少世界书 ID", "Missing lorebook ID")}],
             }
         deleted = lorebook_store.delete_lorebook(self.data_dir, lid)
         items = lorebook_store.list_lorebooks(self.data_dir)
         return {
-            "content": [{"type": "text", "text": "已删除聊天世界书" if deleted else "未找到对应聊天世界书"}],
+            "content": [
+                {
+                    "type": "text",
+                    "text": self._t("已删除聊天世界书", "Chat lorebook deleted")
+                    if deleted
+                    else self._t("未找到对应聊天世界书", "Chat lorebook not found"),
+                }
+            ],
             "structuredContent": {
                 "deleted": deleted,
                 "id": lid,
@@ -939,14 +1012,14 @@ class PortraitServer:
             if not json_text:
                 return {
                     "isError": True,
-                    "content": [{"type": "text", "text": "请提供有效的世界书 JSON 内容"}],
+                    "content": [{"type": "text", "text": self._t("请提供有效的世界书 JSON 内容", "Please provide valid lorebook JSON")}],
                 }
             try:
                 raw_obj = json.loads(json_text.lstrip("\ufeff"))
             except Exception as e:
                 return {
                     "isError": True,
-                    "content": [{"type": "text", "text": f"JSON 解析失败：{e}"}],
+                    "content": [{"type": "text", "text": self._t(f"JSON 解析失败：{e}", f"JSON parse error: {e}")}],
                 }
         filename = str(payload.get("filename") or "").strip()
         title_override = str(payload.get("title") or "").strip()
@@ -962,12 +1035,20 @@ class PortraitServer:
         except Exception as e:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": str(e)}],
+                "content": [{"type": "text", "text": self._localize_err(e)}],
             }
         items = lorebook_store.list_lorebooks(self.data_dir)
         entry_count = saved.get("imported_entry_count", 1)
         return {
-            "content": [{"type": "text", "text": f"已导入聊天世界书：{saved['title']}（合并 {entry_count} 条）"}],
+            "content": [
+                {
+                    "type": "text",
+                    "text": self._t(
+                        f"已导入聊天世界书：{saved['title']}（合并 {entry_count} 条）",
+                        f"Imported chat lorebook: {saved['title']} ({entry_count} entries merged)",
+                    ),
+                }
+            ],
             "structuredContent": {
                 "lorebook": saved,
                 "entry_count": entry_count,
@@ -986,7 +1067,7 @@ class PortraitServer:
         if not conv_id:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "缺少 conversation_id"}],
+                "content": [{"type": "text", "text": self._t("缺少 conversation_id", "Missing conversation_id")}],
             }
         raw_ids = payload.get("chat_lorebook_ids")
         lb_ids = [str(x).strip() for x in (raw_ids or []) if str(x).strip()] if isinstance(raw_ids, list) else []
@@ -1000,12 +1081,12 @@ class PortraitServer:
         if not rec:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "当前对话尚未绑定角色"}],
+                "content": [{"type": "text", "text": self._t("当前对话尚未绑定角色", "Current conversation is not bound to a character")}],
             }
         tab_session = self._resolve_session_from_context(meta=meta, host_context=payload.get("hostContext"))
         state = self._build_state(session_override=tab_session)
         return {
-            "content": [{"type": "text", "text": "已更新本对话聊天世界书绑定"}],
+            "content": [{"type": "text", "text": self._t("已更新本对话聊天世界书绑定", "Updated chat lorebook bindings for this conversation")}],
             "structuredContent": {
                 "binding": rec,
                 "state": state,
@@ -1023,14 +1104,14 @@ class PortraitServer:
         if not char_id:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": "请选择角色"}],
+                "content": [{"type": "text", "text": self._t("请选择角色", "Please select a character")}],
             }
 
         card = character_store.load_card(self.data_dir, char_id)
         if not card:
             return {
                 "isError": True,
-                "content": [{"type": "text", "text": f"未找到角色卡：{char_id}"}],
+                "content": [{"type": "text", "text": self._t(f"未找到角色卡：{char_id}", f"Character card not found: {char_id}")}],
             }
 
         greeting = payload.get("greeting")
@@ -1089,7 +1170,15 @@ class PortraitServer:
         est_tokens = character_store.estimate_text_tokens(xml_text)
 
         return {
-            "content": [{"type": "text", "text": f"已拼装 {summary['name']} 第一卷六层 XML（~{est_tokens} tokens）"}],
+            "content": [
+                {
+                    "type": "text",
+                    "text": self._t(
+                        f"已拼装 {summary['name']} 第一卷六层 XML（~{est_tokens} tokens）",
+                        f"Built Volume-1 6-layer XML for {summary['name']} (~{est_tokens} tokens)",
+                    ),
+                }
+            ],
             "structuredContent": {
                 "xml": xml_text,
                 "copied": copied,
@@ -1138,7 +1227,10 @@ class PortraitServer:
             proto = params.get("protocolVersion") or "2025-03-26"
             _result(req_id, {
                 "protocolVersion": proto,
-                "capabilities": {"tools": {}, "resources": {}},
+                "capabilities": {
+                    "tools": {"listChanged": True},
+                    "resources": {"listChanged": True},
+                },
                 "serverInfo": SERVER_INFO,
             })
             return
@@ -1152,7 +1244,7 @@ class PortraitServer:
                 "resources": [
                     {
                         "uri": APP_URI,
-                        "name": "RP 立绘看板",
+                        "name": self._t("RP 立绘看板", "RP Portrait Board"),
                         "description": "Lightweight side-pane character portrait display for roleplay chats.",
                         "mimeType": "text/html;profile=mcp-app",
                         "_meta": {"ui": {"prefersBorder": False}},
@@ -1187,15 +1279,15 @@ class PortraitServer:
                 "tools": [
                     {
                         "name": "open_rp_portrait",
-                        "title": "RP 立绘",
+                        "title": self._t("RP 立绘", "RP Portrait"),
                         "description": "Open the RP character portrait side pane.",
                         "inputSchema": {"type": "object", "properties": {}},
                         "_meta": {
                             "ui": {"resourceUri": APP_URI},
                             "com.google.antigravity/ui": {
                                 "entrypoints": [
-                                    {"type": "aux_pane", "title": "RP 立绘"},
-                                    {"type": "global", "title": "RP 角色库"},
+                                    {"type": "aux_pane", "title": self._t("RP 立绘", "RP Portrait")},
+                                    {"type": "global", "title": self._t("RP 角色库", "RP Library")},
                                 ]
                             },
                         },
@@ -1243,6 +1335,19 @@ class PortraitServer:
                         "title": "Save Portrait Preferences",
                         "description": "Internal app tool: persist per-conversation display preferences.",
                         "inputSchema": {"type": "object", "properties": {}},
+                        "_meta": {"ui": {"visibility": ["app"]}},
+                    },
+                    {
+                        "name": "set_ui_lang",
+                        "title": "Set UI Language",
+                        "description": "Internal app tool: persist UI chrome language preference ('auto' | 'zh' | 'en') under PLUGIN_DATA.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "ui_lang": {"type": "string", "enum": ["auto", "zh", "en"]},
+                            },
+                            "required": ["ui_lang"],
+                        },
                         "_meta": {"ui": {"visibility": ["app"]}},
                     },
                     {
@@ -1499,6 +1604,7 @@ class PortraitServer:
                 "get_portrait_image": self.tool_get_portrait_image,
                 "upload_portrait": lambda a: self.tool_upload_portrait(a, meta=meta),
                 "save_prefs": lambda a: self.tool_save_prefs(a, meta=meta),
+                "set_ui_lang": self.tool_set_ui_lang,
                 "set_conversation_sprite": lambda a: self.tool_set_conversation_sprite(a, meta=meta),
                 "add_character": lambda a: self.tool_add_character(a, meta=meta),
                 "save_character_card": lambda a: self.tool_save_character_card(a, meta=meta),
