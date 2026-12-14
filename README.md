@@ -185,9 +185,13 @@ antigravity-roleplay-helper/
 [![Python](https://img.shields.io/badge/Python-3.x-blue.svg)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Stdlib%20Only)-brightgreen.svg)](#installation)
 
-**`antigravity-roleplay-helper`** is an all-in-one native **Google Antigravity** plugin for long-form roleplay, unifying **low-token XML continuation startup packs (`roleplay-remake`)**, a **Chara Card V2/V3 library with SillyTavern JSON/PNG I/O**, **independent Chat Lorebooks**, and a **zero-token auto-detecting side-pane character portrait viewer (`RP 立绘`)** in a single toggleable bundle.
+**`antigravity-roleplay-helper`** is an all-in-one native **Google Antigravity** plugin for long-form roleplay, unifying **low-token XML continuation startup packs (`roleplay-remake`)**, a **Chara Card V2/V3 library with SillyTavern JSON/PNG I/O**, **independent Chat Lorebooks**, and a **zero-token auto-detecting side-pane character portrait viewer (`RP 立绘`)** in a single toggleable bundle — one switch for full RP immersion, one switch for silent coding.
 
-Zero Python third-party dependencies — 100% Python standard library.
+> How it differs from sister project [antigravity-chat-exporter-novel](https://github.com/mrda233/antigravity-chat-exporter-novel):
+> - **`antigravity-chat-exporter-novel`** (standalone): Focused on **long-chat archiving and e-book / E-ink reading** (Markdown / Novel TXT / EPUB) for any conversation;
+> - **`antigravity-roleplay-helper`** (this project): Focused on the **end-to-end roleplay workflow** (Character Cards & Chat Lorebooks + 1-click Volume-1 XML startup packs + low-token volume remakes + side-pane character portraits, 100% Python standard library with zero third-party dependencies).
+
+---
 
 ### Screenshots
 
@@ -204,28 +208,143 @@ Zero Python third-party dependencies — 100% Python standard library.
   <img src="assets/screenshots/05-greeting-picker.png" alt="Greeting Picker and Chat Lorebooks" width="90%">
 </p>
 
-### Highlights
-- **Continuation Startup Packs (`roleplay-remake`)**: Compress 100k–170k+ token RP chats (native Antigravity `.jsonl`/`.db` or external SillyTavern/Markdown/TXT logs) into 5k–10k token 6-layer XML startup packs with automatic POV/style detection, milestone-tiered rolling memory, meme/motif upsert deduplication, and automatic cross-volume inheritance of bound Chat Lorebooks.
-- **Chara Card V2/V3 Library & SillyTavern JSON/PNG I/O**: Manage character personas, embedded character lorebooks, `mes_example`, and multiple greetings in a global or side-pane library. Import/export SillyTavern V3 `.json` and `.png` cards using a pure-stdlib PNG chunk codec (`ccv3` / `chara`), and assemble 1-click Volume-1 6-layer XML startup packs with a live **24k 3-segment static token budget meter**.
-- **Independent Chat Lorebooks**: Store reusable worldviews, scenarios, and AU rules separately from character cards (`PLUGIN_DATA/chat_lorebooks/`), import standalone SillyTavern World Info JSON files, multi-select lorebooks per session, and inject them cleanly as nested `<worldbook>` blocks (`<character_lorebook>` + `<chat_lorebook priority="override">`).
-- **Zero-Token Side-Pane Portrait Viewer (MCP App + Hook)**: Displays character portraits cleanly in the auxiliary side pane without touching the main chat DOM. Auto-detects RP chats (both `.jsonl` and legacy `.db`), stays hidden in normal dev chats, remembers portrait, clear-state, and display preferences **independently per conversation**, and supports drag-and-drop import, external directory mounting, safe deletion (`ignored_folders.json`), manual refresh, and `+ 角色` GUI creation.
-- **Strict Code / Personal Data Separation**: All personal character cards (`characters/`, `characters.json`), chat lorebooks (`chat_lorebooks/`), portrait images (`portraits/`), and per-conversation bindings/caches live inside Antigravity's isolated `PLUGIN_DATA` directory — never inside the git repository.
-- **Natural-Language Character Library Manager (`rp-portrait-manager`)**: Add, update, list, or mount external portrait folders via natural language in any conversation.
+---
+
+### Core Features
+
+#### Module 1: Long-Chat Volume Remake (`roleplay-remake` Skill)
+When an RP conversation reaches 35–100 turns and context balloons to 100k–170k+ tokens, losslessly compress it into a **5k–10k token 6-layer XML continuation startup pack (`.txt`)**:
+- **Dual-Mode Input**:
+  - **Native Mode**: Reads local Antigravity logs (`transcript_full.jsonl` / `.db`) directly, sniffing `@`-referenced worldbooks, character cards, user personas, and previous startup XML on Turn 1 only (automatically skipping standalone dialogue-example files);
+  - **External Mode**: Imports `.txt` / `.md` logs (including **SillyTavern `.txt` exports**, novel `.txt` exports, and Markdown chats, handling character names with spaces cleanly).
+- **Two-Stage Token Savings + Dynamic Style Lock**: A local script first distills the raw log into a compact brief (`brief.md`, ≤24k chars) for model summarization, then welds static settings and clean trailing dialogue turns losslessly. Automatically detects POV, formatting style, length, and paragraph density after stripping dialogue, while preserving illustration turns and recurring mid-chat motifs.
+- **Infinite Rolling Continuation (enabled by default; disable via `--no-rolling`)**: Starting from Volume 3, older volumes fold into concise ≤300–500-word milestones, running gags/motifs merge via upsert deduplication, and bound **Chat Lorebooks** are automatically inherited across volumes (conversation binding first, Turn 1 embedded XML fallback).
+
+#### Module 2: Character Card Library, SillyTavern I/O & Independent Chat Lorebooks (MCP App)
+Provides a global sidebar entry and full character card management center covering everything from session launch to SillyTavern migration:
+- **Chara Card V2/V3 Library & 1-Click Volume-1 XML Launch**:
+  - Manage character profiles, embedded character lorebooks, `mes_example`, and multiple greetings in one place. On the picker page, switch or edit greetings, toggle `mes_example` injection, and monitor a live **24k 3-segment static token budget meter** (Character Persona / Character Lorebook / Chat Lorebooks);
+  - Assemble a 6-layer Volume-1 XML startup pack to your clipboard in one click while automatically binding the conversation to its character card, portrait, and selected chat lorebooks.
+- **Bidirectional SillyTavern JSON & PNG Card I/O**:
+  - Pure Python stdlib PNG `tEXt / iTXt / zTXt` chunk codec and `chara_card_v3` JSON implementation — zero external dependencies;
+  - **Import**: Supports both `.json` and `.png` character cards (`ccv3` preferred, `chara` fallback), automatically saving the clean cover artwork as a portrait and extracting embedded `character_book` entries cleanly;
+  - **Export**: Unified dropdown export menu across the library grid, greeting picker, and detail views for **SillyTavern V3 JSON** or **embedded-metadata PNG cards** (dual-writing `chara` + `ccv3`, stripping local paths/private fields, with automatic frontend `<canvas>` PNG fallback when needed, saving to `Downloads` and revealing the file in your OS file manager).
+- **Independent Chat Lorebooks**:
+  - Reusable worldview, scenario, and AU rulebooks decoupled from character cards (`PLUGIN_DATA/chat_lorebooks/`). Includes a dedicated **Chat Lorebooks** tab for creating, editing, tagging, and **importing standalone SillyTavern World Info JSON** (supporting `entries` dicts, `disable: true`, and `order`/`displayIndex`/`uid` sorting and merging);
+  - Multi-select any combination of chat lorebooks per session with real-time 24k budget updates; outputs clean nested `<worldbook>` XML (`<character_lorebook>` first, `<chat_lorebook id="..." title="..." priority="override">` below, omitted when empty) without mutating the character card.
+
+#### Module 3: Zero-Token Side-Pane Portrait Viewer (MCP App + Lifecycle Hook)
+Leaves the main chat DOM and streaming output completely untouched, rendering a clean visual-novel style portrait panel in the auxiliary side pane (`aux_pane`):
+- **Zero-Token Local Auto-Detection**: Lightweight `PreInvocation` Hook + per-tab conversation ID resolution (compatible with both `transcript_full.jsonl` and legacy `.db` chats) detects RP sessions from Turn 1 prompts, XML packs, and conversation bindings; stays hidden automatically in normal coding chats and remake-generation chats.
+- **Per-Conversation Memory & Lossless Clear**: Portrait selection, full-body/close-up framing, auto/manual mode, and hide/clear state are stored independently per `conversation_id` — **different chats or volumes of the same character can pin different portraits** without interfering. Clearing a pane writes only a local per-conversation `cleared` flag without breaking character bindings.
+- **Strict Code / Personal Data Separation**: Personal character cards (`characters/`, `characters.json`), chat lorebooks (`chat_lorebooks/`), portrait images (`portraits/`), and per-conversation bindings/caches all live under Antigravity's isolated **`PLUGIN_DATA`** directory — never inside the git repository.
+- **Flexible Character & Portrait Management**:
+  - Create cards via **`+ 角色`**, import SillyTavern `.json` / `.png` cards, manually refresh (`↻`), and delete safely (`ignored_folders.json` prevents retained portrait folders from respawning as ghost characters);
+  - Click **`+ 导入`** or **drag and drop images** (PNG / WebP / JPG / JFIF / GIF / AVIF) directly onto the side pane;
+  - Click **`目录`** to open the local portraits folder for bulk additions;
+  - **`rp-portrait-manager` Skill**: Add, edit, list, or mount external portrait folders via natural language in any conversation.
+
+---
 
 ### Installation
-```powershell
-# Windows (PowerShell)
-git clone https://github.com/mrda233/antigravity-roleplay-helper.git "$env:USERPROFILE\.gemini\config\plugins\antigravity-roleplay-helper"
+
+**100% Python 3 standard library — no `pip install` required.**
+
+1. Clone into Antigravity's global plugins directory:
+   - **Windows (PowerShell)**:
+     ```powershell
+     git clone https://github.com/mrda233/antigravity-roleplay-helper.git "$env:USERPROFILE\.gemini\config\plugins\antigravity-roleplay-helper"
+     ```
+   - **macOS / Linux**:
+     ```bash
+     git clone https://github.com/mrda233/antigravity-roleplay-helper.git ~/.gemini/config/plugins/antigravity-roleplay-helper
+     ```
+2. Antigravity discovers the plugin automatically. Click **`+`** in the right side pane → choose **「RP 立绘」** (or open the global sidebar entry) to launch the panel, or start a blank chat to trigger volume remakes and character library management via natural language.
+
+---
+
+### Quick Start
+
+#### 1. Volume Remake (recommended in a fresh blank chat to save tokens)
+- *"Pack `<conversation title>` into the next volume startup pack and save it to Desktop"*
+- *"Create Volume 3 for `<conversation title>`, replacing the worldbook with `@worldbook.txt` and character card with `@card.txt`"*
+- *"Turn `@sillytavern_export.txt` into an Antigravity continuation startup pack with `@worldbook.txt` and `@card.txt`"*
+
+#### 2. Character Cards, Chat Lorebooks & Side-Pane Portraits
+- Open **「RP 立绘」** from the right side pane **`+`** button or the global sidebar:
+  - Create a card manually with **`+ 角色`** or import a SillyTavern `.json` / `.png` card, then drag in portrait images;
+  - Switch to the **Chat Lorebooks** tab to author new lorebooks or import standalone SillyTavern World Info `.json` files;
+  - Click any character card to pick a greeting, stack optional chat lorebooks, check the 24k token meter, and copy a Volume-1 XML startup pack — or export the card back to SillyTavern V3 JSON / PNG anytime;
+- Or manage your library in natural language:
+  - *"Add a new character to my portrait library with alias XXX and subtitle XXX"*
+  - *"Mount local portrait folder `D:\Portraits\...` for `<character>`"*
+  - *"List all characters currently in my portrait library"*
+
+---
+
+### Directory Structure
+
+```text
+antigravity-roleplay-helper/
+├── plugin.json                     # Antigravity plugin manifest
+├── mcp_config.json                 # Portable MCP Server config (zero hardcoded paths)
+├── hooks.json                      # Zero-token local RP auto-detection Hook
+├── characters.example.json         # Sample character configuration template
+├── assets/
+│   ├── logo.svg                    # Plugin icon
+│   └── screenshots/                # README preview screenshots
+├── sidecars/
+│   └── rp_portrait/                # Global sidebar entry config
+├── templates/
+│   └── startup_pack.xml.tmpl       # 6-layer XML continuation startup pack template
+├── ui/
+│   └── portrait_app.html           # Self-contained MCP App UI (portraits + card library + chat lorebooks)
+├── scripts/
+│   ├── run_python.cmd              # Windows Python 3 launcher (skips WindowsApps stub)
+│   ├── run_remake.ps1              # Windows zero-probe launcher for Remake
+│   ├── remake_chat.py              # Remake CLI (--list / --search / --prepare / --assemble)
+│   ├── adapters.py                 # Native + External dual-mode log reader
+│   ├── analyzer.py                 # Dynamic style detector + brief compressor + tail anchor selector
+│   ├── character_store.py          # Chara Card V2/V3 store + stdlib JSON/PNG codec + ignored-folder guard
+│   ├── lorebook_store.py           # Independent Chat Lorebooks store + SillyTavern World Info JSON importer
+│   ├── binding_store.py            # Per-conversation character / portrait / chat lorebook bindings
+│   ├── xml_builder.py              # Volume-1 6-layer XML & nested <worldbook> builder/parser
+│   ├── detector.py                 # Zero-token RP detector + per-conversation display preferences
+│   ├── hook_pre_invocation.py      # PreInvocation Hook entrypoint
+│   ├── mcp_server.py               # Pure-stdlib SEP-1865 MCP App server
+│   └── manage_characters.py        # Character library management CLI
+└── skills/
+    ├── remake/SKILL.md             # Volume remake Skill
+    └── portrait-manager/SKILL.md   # Natural-language character library management Skill
 ```
-```bash
-# macOS / Linux
-git clone https://github.com/mrda233/antigravity-roleplay-helper.git ~/.gemini/config/plugins/antigravity-roleplay-helper
-```
+
+---
 
 ### Developer Pitfalls (Antigravity MCP App Side Pane)
 
-- **Side-pane tab disappearing after Antigravity restart**: Antigravity persists the `aux_pane` entrypoint tool's `CallToolResult` to restore side-pane tabs across restarts, subject to a payload size ceiling (observed to drop once the payload exceeds ~64 KB). Returning the entire V2 character library (descriptions, worldbooks, greetings, etc. — easily ~80 KB+ after importing a couple of large cards) from `open_rp_portrait` causes newly opened or reopened side-pane tabs to be discarded on restart.
-  - **Fix / Rule**: Keep the entrypoint tool payload tiny (`< 1 KB`, e.g., `{"ready": true, "active_session": ...}` — **465 bytes** here), and hydrate the full character library immediately from the frontend via the app-only `get_state` tool (`visibility: ["app"]`). Also use `${PLUGIN_ROOT}` placeholders in `mcp_config.json` rather than relative script paths.
+#### Pitfall: Side-pane (`aux_pane`) tab disappears and resets to default after restarting Antigravity
+
+- **Symptoms**:
+  - After importing several content-rich SillyTavern V2/V3 character cards, the「RP 立绘」side-pane tab opened in new or forked chats disappears after restarting Antigravity;
+  - Older tabs opened when the library was small survive restarts, but closing and reopening the tab causes it to disappear on the next restart as well.
+- **Root Cause**:
+  - Antigravity persists the `aux_pane` entrypoint tool's `CallToolResult` to restore side-pane tabs across restarts, subject to a **payload size ceiling (observed to drop once it exceeds ~64 KB)**.
+  - Returning the entire character library (`description / worldbook / mes_example / greetings` — easily **~80 KB+** with just two large cards) inside `open_rp_portrait`'s `structuredContent` exceeds this ceiling and causes the host to discard the tab on restart.
+- **Fix / Best Practices**:
+  1. **Keep the entrypoint payload tiny (`< 1 KB`)**: `tool_open_rp_portrait` in `scripts/mcp_server.py` returns only a minimal ready signal and session summary (`{"ready": true, "active_session": ...}`, **465 bytes**, constant regardless of library size).
+  2. **Hydrate full data lazily from the frontend**: Once `ui/portrait_app.html` receives `ready` in `ontoolresult` (or initializes), it fetches the full library immediately via the app-only `get_state` tool (`visibility: ["app"]`).
+  3. **Use `${PLUGIN_ROOT}` placeholders in `mcp_config.json`**: Reference `${PLUGIN_ROOT}\scripts\run_python.cmd` and `${PLUGIN_ROOT}\scripts\mcp_server.py` explicitly so restart restoration never depends on the working directory.
+- **Verification**:
+  1. Restart Antigravity once so the updated `mcp_server.py` and `mcp_config.json` take effect;
+  2. Reopen「RP 立绘」in an affected conversation (refreshing its persisted tab state with the lightweight payload);
+  3. Restart Antigravity again and verify the side-pane tab stays intact.
+
+---
 
 ### Credits & License
-Built upon [antigravity-chat-remake](https://github.com/mrda233/antigravity-chat-remake), complementary to [antigravity-chat-exporter-novel](https://github.com/mrda233/antigravity-chat-exporter-novel), and inspired by the native log/DB parsing foundation of [william00115511/antigravity-chat-exporter-skill](https://github.com/william00115511/antigravity-chat-exporter-skill). Released under the **MIT License** — see [LICENSE](LICENSE).
+
+1. **[william00115511/antigravity-chat-exporter-skill](https://github.com/william00115511/antigravity-chat-exporter-skill)** (upstream, MIT License): Foundation for local Antigravity SQLite (`.db`), Protobuf `steps`, and `transcript_full.jsonl` parsing.
+2. **[mrda233/antigravity-chat-exporter-novel](https://github.com/mrda233/antigravity-chat-exporter-novel)** (sister project, MIT License): General-purpose long-chat archiving and e-book / E-ink reading (MD / Novel TXT / EPUB).
+3. **`antigravity-roleplay-helper`** (this project, evolved from `antigravity-chat-remake`, MIT License): Unified low-token volume remakes, Chara Card V2/V3 & Chat Lorebook management, and zero-token side-pane character portraits for Antigravity.
+
+Released under the **MIT License** — see [LICENSE](LICENSE).
