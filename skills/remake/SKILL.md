@@ -1,70 +1,40 @@
 ---
 name: roleplay-remake
-description: "Generate low-token, high-fidelity roleplay continuation startup packs (.txt) from Antigravity native conversations or external .txt/.md chat logs (including SillyTavern exports), featuring automatic style/POV detection, milestone-tiered rolling memory, and meme/motif upsert deduplication."
+description: "Generate low-token, high-fidelity roleplay continuation startup packs (.txt) from Antigravity native conversations or external .txt/.md chat logs (including SillyTavern exports) via the 2-call MCP fast-path (prepare -> assemble), with automatic style/POV detection, milestone-tiered rolling memory, and meme/motif deduplication."
 ---
 
-# Antigravity Chat Remake Skill
+# Roleplay Remake — Low-Token MCP Fast-Path
 
-Generate seamless, low-token roleplay continuation startup packs (`.txt`) so long roleplay chats can reset context every 30–50 turns without losing writing style, verbosity, character voice, inside jokes, or milestone plot memory.
-
-**Zero third-party dependencies** — pure Python standard library.
+Generate seamless continuation startup packs (`.txt`) in **3–4 turns total** via the plugin's native MCP tool `rp_remake_run` (Server: `antigravity-roleplay-helper_rp`, zero terminal sandbox retries).
 
 ## When to Trigger
-Trigger this skill whenever the user asks to:
+Trigger whenever the user asks to:
 - "给这个对话打包下一卷 / 生成重开启动包 / 做续写启动包"
 - "Remake this roleplay chat / generate a continuation startup pack"
 - "把酒馆导出的 txt 聊天记录做成反重力启动包"
 - "把 `@聊天记录.txt` + `@世界书.txt` + `@角色设定.txt` 整理成下一卷启动包"
 
-## Two Supported Modes
-
-1. **Mode 1 (Native Antigravity Mode)**: Target a local Antigravity conversation by UUID (`--id`) or title keyword (`--title`).
-   - Reads raw local logs directly (`transcript_full.jsonl` / `.db`) without needing a prior full TXT export.
-   - Inspects **Turn 1 ONLY** for `@`-referenced or uploaded worldbook / character card / user persona / previous startup pack files (automatically ignoring standalone `对话示例` / example dialogue files).
-   - Any files explicitly provided by the user in the current turn take precedence over Turn-1 auto-discovered files.
-2. **Mode 2 (External Corpus Mode)**: Target an external `.txt` or `.md` chat log via `--input <path>` (supports Antigravity novel `.txt`, SillyTavern colon-prefixed `.txt` including names with spaces like `Alice Smith:` or `林 小雨:`, and Markdown chat logs), paired with user-supplied worldbook / character card / user persona files.
-
-## Rolling Memory Control (Default: ON)
-- **Rolling is enabled by default (`--rolling`)**: When a previous startup pack XML (`<worldbook>`, `<character_card>`, `<current_story_status>`, `<story_memory>`) is detected in Turn 1 (or supplied via `--prev-pack`), old milestones and memes are merged forward automatically.
-- **Disable on request (`--no-rolling`)**: If the user explicitly says "不要滚动旧记忆 / 只总结本卷 / 不合并前几卷", pass `--no-rolling`.
+## Strict Low-Turn Discipline (MUST OBEY)
+1. **MCP Fast-Path ONLY**: Always call `call_mcp_tool(ServerName="antigravity-roleplay-helper_rp", ToolName="rp_remake_run", Arguments=...)`. **NEVER** call `run_command` to run `run_remake.ps1` / `remake_chat.py` or probe Python paths.
+2. **Single Read Only**: After `prepare`, call `read_file` **ONCE** on `brief_path` (dual-capped at ≤ 42 KB & ≤ 760 lines so it always fits in 1 read). **NEVER** read `manifest.json`, `inherited_assets.json`, `style_rules.txt`, `recent_dialogue.txt`, or the raw full chat log.
+3. **Inline Summary, Zero Temp Writes**: Pass the 4-field `summary` object directly into `rp_remake_run(action="assemble", workdir=..., summary={...})`. **NEVER** call `write_file` to create `summary.json`.
+4. **Zero Post-Read & Zero Idle Turns**: After `assemble` succeeds, report directly from its ≤ 1 KB receipt. **NEVER** read back the generated `.txt` file, and **NEVER** emit standalone `update_steps` turns without a real tool call.
 
 ---
 
-## Execution SOP (Always Follow This 4-Step Pipeline)
+## 3-Step Execution Protocol
 
-> **Important**: Never read a giant 50k–200k chat log line-by-line into context! Always run `--prepare` first so Python builds the compact `brief.md` (~10k–24k chars).
+### Step 1: Call `rp_remake_run(action="prepare", ...)`
+- **Native Antigravity chat (Mode 1)**:
+  - Pass `conv_id` if UUID is known, OR `query` (title keyword) — unique match prepares in 1 call; multiple matches return a slim `candidates` list to disambiguate.
+  - Omit `conv_id`/`query` ONLY when remaking the current active RP conversation (if invoked from a fresh chat with ≤ 2 messages, the backend returns `status: "needs_target"` with recent candidates).
+- **External chat log (Mode 2, e.g., SillyTavern `.txt`/`.md`)**:
+  - Pass `input_path` plus optional `worldbook` (array), `card`, `user_persona`, `prev_pack`, `chat_lorebook` (IDs).
+- **Rolling memory (default ON)**: Pass `rolling: false` ONLY if the user explicitly asks "不要滚动旧记忆 / 只总结本卷".
+- **Unclassified files**: `prepare` already includes capped previews (≤ 3 files, ≤ 300 B each) in `unclassified_previews`; classify directly from them and pass any override (`worldbook`/`card`/`user_persona`) into `assemble` without extra `read_file` calls.
 
-### Step 1: Invoke via Built-in Launcher (Zero Environment Probing!)
-- **On Windows (REQUIRED)**: Do **NOT** waste turns running `where.exe python` or probing PATH! Directly invoke the built-in launcher `../../scripts/run_remake.ps1` (relative to this `SKILL.md`, inside the plugin's `scripts/` folder), which automatically skips the Microsoft Store `WindowsApps\python.exe` stub, resolves the real Python 3 interpreter in `<50ms`, and passes `-X utf8`:
-  ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File "<abs_path_to_plugin_scripts>/run_remake.ps1" <args...>
-  ```
-- **On macOS / Linux**: Invoke `python3 -X utf8 "<abs_path_to_plugin_scripts>/remake_chat.py" <args...>`.
-
-### Step 2: Discover (Mode 1 Only) & Run `--prepare`
-- If Mode 1 and UUID is unknown, locate it first:
-  ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File "<abs_path_to_scripts>/run_remake.ps1" --search "<title_keyword>"
-  ```
-- Run `--prepare`:
-  - **Mode 1 example**:
-    ```powershell
-    powershell -NoProfile -ExecutionPolicy Bypass -File "<abs_path_to_scripts>/run_remake.ps1" --prepare --id <uuid> --worldbook "<wb_path>" --card "<card_path>"
-    ```
-  - **Mode 2 example (e.g., SillyTavern `.txt`)**:
-    ```powershell
-    powershell -NoProfile -ExecutionPolicy Bypass -File "<abs_path_to_scripts>/run_remake.ps1" --prepare --input "<chat.txt>" --worldbook "<wb_path>" --card "<card_path>"
-    ```
-  - **Tip on `--user` / `--char`**: Prefer omitting `--user` and `--char` on the first run so the parser auto-detects exact speaker prefixes from the log (whitespace-tolerant matching is built in if you do pass them).
-  - Add `--no-rolling` ONLY if the user explicitly asks to disable rolling memory.
-  - Omit `--worldbook` / `--card` / `--user-persona` if relying on Mode 1 Turn-1 auto-discovery.
-
-### Step 3: Read `brief.md` & Author `summary.json`
-Read the `manifest.json` and `brief.md` generated by `--prepare` (never the raw full chat log!).
-If `manifest.json` lists any `unclassified_files`, inspect their first ~20 lines to decide whether to pass them as `--worldbook`, `--card`, or `--user-persona` during `--assemble` (always ignore example-dialogue files).
-
-Then write a UTF-8 JSON file (`summary.json` in the same `workdir`) with the following exact keys:
-
+### Step 2: Single `read_file(brief_path)` & Distill 4-Field `summary`
+Read `brief_path` once and draft the `summary` object in memory:
 ```json
 {
   "current_story_status": "...",
@@ -74,37 +44,33 @@ Then write a UTF-8 JSON file (`summary.json` in the same `workdir`) with the fol
 }
 ```
 
-#### Strict Authoring Rules for `summary.json`:
-1. **`current_story_status` — Latest State + Meme/Motif Upsert Deduplication**
-   - **Section 1: 当前最新状态** — Overwrite (do NOT stack obsolete states!) with current time/location, active relationship milestone, outfit/physical state, any active special plot status (e.g., amnesia curse, cohabitation, unresolved promises/tasks).
-   - **Section 2: `## 2. 专属梗、暗语、敏感带与道具服饰词典（按需自然调用）`** —
-     - Use a clean narrative heading (NEVER leak engineering terms like `Upsert` or `增量去重` into the output heading).
-     - If rolling from a previous volume: **KEEP unchanged recurring memes verbatim without duplicating them; MERGE duplicates; APPEND evolutions only when a meme gained a new variant; DROP completely obsolete temporary items**.
-     - Focus on iconic inside jokes, nicknames, props, outfits, and emotional hooks that make the character feel alive and remember the player.
-2. **`story_memory` — Milestone-Only Tiered Compression (NO Mundane Filler!)**
-   - **Kill mundane filler**: Omit routine baths, generic meals, or repetitive small talk unless a major emotional shift or meme originated there.
-   - **Tiered compression when rolling (`Vol 3+`)**:
-     - **Earlier volumes (Vol 1 ~ Vol N-2)**: Compress strictly to **≤300–500 chars per volume**, preserving ONLY landmark milestones (confessions, relationship breakthroughs, major plot twists, enduring vows, unresolved foreshadowing).
-     - **Most recent volume (Vol N)**: Keep **800–1200 chars** focused on key milestones, major turning points, and scene/item anchors leading into `<recent_dialogue>`.
-   - Total `<story_memory>` should stay crisp (~1000–3000 chars total across all volumes).
-3. **`worldbook_note` (Optional)**
-   - Leave empty `""` if no conflict exists.
-   - Fill in a concise rule ONLY when the current plot conflicts with canon worldbook memories (e.g., character currently has amnesia so canon past scenes in `<worldbook>` should only trigger déjà vu until cured, then restore seamlessly).
-4. **`cleaned_character_card` (Conditional)**
-   - Leave empty `""` whenever a clean card file or inherited XML card already exists (`needs_chaotic_turn1_strip == false`).
-   - ONLY when `needs_chaotic_turn1_strip == true`: strip away the old Volume-1 opening scene/action prompt from the chaotic Turn-1 block in `brief.md`, keeping ONLY the pure, reusable character definition.
+#### Strict Authoring Rules for `summary`:
+1. **`current_story_status` — Latest State + Meme/Motif Dictionary**
+   - **Section 1: 当前最新状态** — Overwrite (do NOT stack obsolete states): current time/location, active relationship milestone, outfit/physical state, active special plot status, unresolved promises/tasks.
+   - **Section 2: `## 2. 专属梗、暗语、敏感带与道具服饰词典（按需自然调用）`** — Use a natural narrative heading (**NEVER** leak engineering terms like `Upsert` or `增量去重`). When rolling: keep unchanged recurring memes verbatim, merge duplicates, append only genuine evolutions, drop obsolete temporary items.
+2. **`story_memory` — Milestone-Only Tiered Compression (NO Filler)**
+   - Cut routine filler (generic meals, baths, repetitive small talk) unless a key shift or meme originated there.
+   - When rolling (`Vol 3+`): compress earlier volumes (`Vol 1 ~ Vol N-2`) to **≤ 300–500 chars per volume** (landmarks, confessions, vows, unresolved foreshadowing only); keep the most recent volume (`Vol N`) at **800–1200 chars** leading cleanly into `<recent_dialogue>`. Keep total `story_memory` crisp (~1000–3000 chars).
+3. **`worldbook_note` (Optional, default `""`)**
+   - Fill ONLY when current status conflicts with canon worldbook memories (e.g., temporary amnesia overriding canon memories until cured).
+4. **`cleaned_character_card` (Conditional, default `""`)**
+   - Fill ONLY when `prepare` reports `assets.needs_chaotic_turn1_strip == true`: strip the old Vol-1 opening scene/action prompt from the chaotic Turn-1 section in `brief.md`, keeping pure reusable character definition.
 
-### Step 4: Run `--assemble` & Report
-Run `--assemble` to losslessly merge all static assets, `summary.json`, auto-detected `style_rules.txt`, and verbatim `recent_dialogue.txt` into the final `.txt` (default output directory: `Desktop/Antigravity_Remakes/`):
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<abs_path_to_scripts>/run_remake.ps1" --assemble --manifest "<workdir>/manifest.json" --summary-json "<workdir>/summary.json"
+### Step 3: Call `rp_remake_run(action="assemble", ...)` & Report
+Invoke:
+```json
+{
+  "action": "assemble",
+  "workdir": "<workdir_from_prepare>",
+  "summary": {
+    "current_story_status": "...",
+    "story_memory": "...",
+    "worldbook_note": "",
+    "cleaned_character_card": ""
+  },
+  "volume": "第二卷启动包"
+}
 ```
+Optionally pass `out_dir`, `filename`, `overwrite`, or reclassified `worldbook`/`card`/`user_persona`/`chat_lorebook`.
 
-Pass `--volume "第二卷启动包"`, `--out "<custom_dir>"`, `--overwrite`, or reclassified `--worldbook`/`--card`/`--user-persona` paths as appropriate.
-
-Finally, report to the user:
-- Clickable link to the generated `.txt` file
-- Character count & estimated token footprint
-- Detected style profile (POV, narration format, target word count range)
-- Which assets were loaded / inherited / ignored, and rolling status
+Then report concisely to the user using the `assemble` receipt (clickable `file://` link to `output_path`, char count & estimated tokens, detected style profile, loaded/inherited/ignored assets, rolling status, and any soft `warnings`).

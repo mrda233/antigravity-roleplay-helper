@@ -8,7 +8,9 @@ isolation, isolated PLUGIN_DATA storage, and zero model token overhead.
 
 import argparse
 import base64
+import contextlib
 import ctypes
+import io
 import json
 import mimetypes
 import os
@@ -17,20 +19,22 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import adapters  # noqa: E402
 import binding_store  # noqa: E402
 import character_store  # noqa: E402
 import detector  # noqa: E402
 import lorebook_store  # noqa: E402
+import remake_chat  # noqa: E402
 import xml_builder  # noqa: E402
 
 APP_URI = "ui://roleplay-helper/portrait.html"
-SERVER_INFO = {"name": "antigravity-roleplay-helper", "version": "1.0.0"}
+SERVER_INFO = {"name": "antigravity-roleplay-helper", "version": "1.1.0"}
 
 
 def _send(msg: Dict[str, Any]) -> None:
@@ -1215,6 +1219,310 @@ class PortraitServer:
                 "structuredContent": {"opened": False, "path": str(target_dir)},
             }
 
+    @staticmethod
+    def _as_str_list(val: Any) -> List[str]:
+        if not val:
+            return []
+        if isinstance(val, str):
+            s = val.strip()
+            return [s] if s else []
+        if isinstance(val, list):
+            return [str(x).strip() for x in val if str(x or "").strip()]
+        return []
+
+    @staticmethod
+    def _slim_candidates(rows: List[Dict[str, Any]], limit: int = 8) -> List[Dict[str, str]]:
+        out: List[Dict[str, str]] = []
+        for r in (rows or [])[:limit]:
+            out.append({
+                "id": str(r.get("id") or ""),
+                "title": str(r.get("title") or "")[:64],
+                "updated": str(r.get("updated") or ""),
+                "project": str(r.get("project") or "")[:24],
+            })
+        return out
+
+    @staticmethod
+    def _cap_json_payload(payload: Dict[str, Any], max_bytes: int) -> str:
+        """Serialize compact JSON and progressively shrink optional preview/warning fields to obey max_bytes."""
+        def _dump(obj: Dict[str, Any]) -> str:
+            return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
+        text = _dump(payload)
+        if len(text.encode("utf-8")) <= max_bytes:
+            return text
+
+        data = dict(payload)
+        # 1) Shrink unclassified_previews snippets first
+        if isinstance(data.get("unclassified_previews"), list):
+            shrunk = []
+            for item in data["unclassified_previews"][:3]:
+                if isinstance(item, dict):
+                    shrunk.append({
+                        "path": item.get("path", ""),
+                        "name": item.get("name", ""),
+                        "preview": remake_chat._trim_utf8_bytes(str(item.get("preview") or ""), 120),
+                    })
+            data["unclassified_previews"] = shrunk
+            text = _dump(data)
+            if len(text.encode("utf-8")) <= max_bytes:
+                return text
+
+            # 2) Drop preview text, keep only paths
+            data["unclassified_previews"] = [
+                {"path": item.get("path", ""), "name": item.get("name", "")}
+                for item in shrunk
+            ]
+            text = _dump(data)
+            if len(text.encode("utf-8")) <= max_bytes:
+                return text
+
+            data.pop("unclassified_previews", None)
+            text = _dump(data)
+            if len(text.encode("utf-8")) <= max_bytes:
+                return text
+
+        # 3) Trim candidates list if present
+        if isinstance(data.get("candidates"), list):
+            cands = list(data["candidates"])
+            while len(cands) > 1 and len(_dump({**data, "candidates": cands}).encode("utf-8")) > max_bytes:
+                cands.pop()
+            data["candidates"] = cands
+            text = _dump(data)
+            if len(text.encode("utf-8")) <= max_bytes:
+                return text
+
+        # 4) Trim warnings list if present
+        if isinstance(data.get("warnings"), list):
+            warns = [str(w)[:120] for w in data["warnings"][:3]]
+            data["warnings"] = warns
+            text = _dump(data)
+            if len(text.encode("utf-8")) <= max_bytes:
+                return text
+            while warns and len(_dump({**data, "warnings": warns}).encode("utf-8")) > max_bytes:
+                warns.pop()
+            data["warnings"] = warns
+            text = _dump(data)
+            if len(text.encode("utf-8")) <= max_bytes:
+                return text
+
+        # 5) Final fallback: keep core routing fields only
+        core_keys = (
+            "status", "workdir", "brief_path", "brief_bytes", "brief_lines",
+            "output_path", "total_chars", "est_tokens", "title", "error", "hint",
+        )
+        minimal = {k: data[k] for k in core_keys if k in data}
+        return _dump(minimal)
+
+    def _remake_prepare_action(self, args: Dict[str, Any], meta: Any = None) -> Dict[str, Any]:
+        input_path = str(args.get("input_path") or "").strip() or None
+        conv_id = str(args.get("conv_id") or "").strip().lower() or None
+        query = str(args.get("query") or "").strip() or None
+
+        # Resolve Mode 1 target cleanly when input_path & conv_id are omitted
+        if not input_path and not conv_id:
+            if query:
+                matches = remake_chat.search_conversations(query=query, limit=10)
+                if not matches:
+                    recent = remake_chat.search_conversations(query=None, limit=8)
+                    payload = {
+                        "status": "not_found",
+                        "query": query,
+                        "hint": "No conversation matched query; choose a conv_id from candidates or provide input_path.",
+                        "candidates": self._slim_candidates(recent, limit=8),
+                    }
+                    return {"content": [{"type": "text", "text": self._cap_json_payload(payload, 2800)}]}
+                exact = [m for m in matches if str(m.get("title") or "").strip().lower() == query.lower()]
+                if len(matches) == 1:
+                    conv_id = matches[0]["id"]
+                elif len(exact) == 1:
+                    conv_id = exact[0]["id"]
+                else:
+                    payload = {
+                        "status": "multiple_matches",
+                        "query": query,
+                        "hint": "Multiple conversations matched; pass an exact conv_id to rp_remake_run(action='prepare').",
+                        "candidates": self._slim_candidates(matches, limit=8),
+                    }
+                    return {"content": [{"type": "text", "text": self._cap_json_payload(payload, 2800)}]}
+            else:
+                meta_cid = self._extract_conv_id(meta)
+                if meta_cid:
+                    # Empty-conversation guard: avoid packaging a brand-new blank chat opened just to request a remake
+                    try:
+                        probe = adapters.load_native_conversation(meta_cid)
+                        turn_count = len(probe.get("turns") or [])
+                    except Exception:
+                        turn_count = 0
+                    if turn_count > 2:
+                        conv_id = meta_cid
+                    else:
+                        recent = remake_chat.search_conversations(query=None, limit=8)
+                        payload = {
+                            "status": "needs_target",
+                            "detected_conv_id": meta_cid,
+                            "detected_turns": turn_count,
+                            "hint": "Current chat has <=2 messages (likely a fresh chat). Specify conv_id, query, or input_path.",
+                            "candidates": self._slim_candidates(recent, limit=8),
+                        }
+                        return {"content": [{"type": "text", "text": self._cap_json_payload(payload, 2800)}]}
+                else:
+                    recent = remake_chat.search_conversations(query=None, limit=8)
+                    payload = {
+                        "status": "needs_target",
+                        "hint": "Specify conv_id, query, or input_path to prepare a remake.",
+                        "candidates": self._slim_candidates(recent, limit=8),
+                    }
+                    return {"content": [{"type": "text", "text": self._cap_json_payload(payload, 2800)}]}
+
+        rolling = True if args.get("rolling") is None else bool(args.get("rolling"))
+        recent_turns = int(args.get("recent_turns") or 2)
+        max_recent_chars = int(args.get("max_recent_chars") or 4200)
+
+        res = remake_chat.prepare_remake(
+            conv_id=conv_id,
+            title=None,
+            input_path=input_path,
+            worldbook=self._as_str_list(args.get("worldbook")),
+            chat_lorebook=self._as_str_list(args.get("chat_lorebook")),
+            card=str(args.get("card") or "").strip() or None,
+            user_persona=str(args.get("user_persona") or "").strip() or None,
+            prev_pack=str(args.get("prev_pack") or "").strip() or None,
+            character_id=str(args.get("character_id") or "").strip() or None,
+            data_dir=str(self.data_dir),
+            user=str(args.get("user_name") or "").strip() or None,
+            char=str(args.get("char_name") or "").strip() or None,
+            rolling=rolling,
+            recent_turns=recent_turns,
+            workdir=str(args.get("workdir") or "").strip() or None,
+            max_recent_chars=max_recent_chars,
+        )
+
+        manifest = res["manifest"]
+        stats = manifest["stats"]
+        assets = manifest["assets"]
+        unclassified_all = assets.get("unclassified_files") or []
+
+        payload: Dict[str, Any] = {
+            "status": "prepared",
+            "workdir": res["workdir"],
+            "brief_path": res["brief_path"],
+            "brief_bytes": res["brief_bytes"],
+            "brief_lines": res["brief_lines"],
+            "mode": manifest["mode"],
+            "title": manifest["title"],
+            "source_id": manifest["source_id"],
+            "speakers": {"user": manifest["user_name"], "char": manifest["char_name"]},
+            "rolling": manifest["rolling"],
+            "total_messages": manifest["total_messages"],
+            "recent_dialogue_chars": res["recent_dialogue_chars"],
+            "style": {
+                "median": stats["char_median"],
+                "target": [stats["target_min"], stats["target_max"]],
+                "pov": stats["pov"],
+                "fmt": stats["narration_format"],
+                "dial_pct": int(round(stats["dialogue_ratio"] * 100)),
+            },
+            "assets": {
+                "character_id": assets.get("character_id"),
+                "bound_card": bool(assets.get("bound_card_has_content")),
+                "worldbooks": len(assets.get("worldbook_files") or []),
+                "chat_lorebooks": assets.get("chat_lorebook_ids") or assets.get("inherited_chat_lorebook_titles") or [],
+                "has_card_file": bool(assets.get("card_file")),
+                "has_user_persona": bool(assets.get("user_persona_file")),
+                "inherited_keys": assets.get("inherited_xml_keys") or [],
+                "ignored_count": len(assets.get("ignored_files") or []),
+                "needs_chaotic_turn1_strip": bool(assets.get("needs_chaotic_turn1_strip")),
+            },
+        }
+        if unclassified_all:
+            payload["unclassified_count"] = len(unclassified_all)
+            payload["unclassified_previews"] = (res.get("unclassified_previews") or [])[:3]
+
+        return {"content": [{"type": "text", "text": self._cap_json_payload(payload, 2850)}]}
+
+    def _remake_assemble_action(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        workdir = str(args.get("workdir") or "").strip() or None
+        manifest_path = str(args.get("manifest_path") or "").strip() or None
+        if not workdir and not manifest_path:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": "assemble requires workdir (from prepare) or manifest_path."}],
+            }
+
+        summary = args.get("summary")
+        summary_path = str(args.get("summary_path") or "").strip() or None
+        if summary is None and not summary_path:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": "assemble requires summary (object or JSON string) or summary_path."}],
+            }
+
+        res = remake_chat.assemble_remake(
+            manifest_path=manifest_path,
+            workdir=workdir,
+            summary=summary,
+            summary_json_path=summary_path,
+            worldbook=self._as_str_list(args.get("worldbook")),
+            chat_lorebook=self._as_str_list(args.get("chat_lorebook")),
+            card=str(args.get("card") or "").strip() or None,
+            user_persona=str(args.get("user_persona") or "").strip() or None,
+            character_id=str(args.get("character_id") or "").strip() or None,
+            data_dir=str(self.data_dir),
+            out_dir=str(args.get("out_dir") or "").strip() or None,
+            filename=str(args.get("filename") or "").strip() or None,
+            volume=str(args.get("volume") or "").strip() or None,
+            overwrite=bool(args.get("overwrite")),
+        )
+
+        stats = res.get("stats") or {}
+        payload: Dict[str, Any] = {
+            "status": "assembled",
+            "output_path": res["output_path"],
+            "total_chars": res["total_chars"],
+            "est_tokens": res["est_tokens"],
+            "character_id": res.get("character_id"),
+            "rolling": res.get("rolling"),
+            "style": {
+                "pov": stats.get("pov"),
+                "fmt": stats.get("narration_format"),
+                "target": [stats.get("target_min"), stats.get("target_max")],
+            },
+            "metrics": res.get("metrics") or {},
+            "sources": res.get("sources") or {},
+            "warnings": res.get("warnings") or [],
+        }
+        return {"content": [{"type": "text", "text": self._cap_json_payload(payload, 980)}]}
+
+    def tool_rp_remake_run(self, args: Dict[str, Any], meta: Any = None) -> Dict[str, Any]:
+        action = str((args or {}).get("action") or "").strip().lower()
+        # Hard guard: redirect stdout so nothing inside remake pipeline can ever corrupt stdio JSON-RPC
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                if action == "search":
+                    query = str(args.get("query") or "").strip() or None
+                    limit = int(args.get("limit") or 10)
+                    rows = remake_chat.search_conversations(query=query, limit=min(max(1, limit), 20))
+                    payload = {
+                        "status": "ok",
+                        "count": len(rows),
+                        "candidates": self._slim_candidates(rows, limit=min(max(1, limit), 15)),
+                    }
+                    return {"content": [{"type": "text", "text": self._cap_json_payload(payload, 2400)}]}
+                if action == "prepare":
+                    return self._remake_prepare_action(args, meta=meta)
+                if action == "assemble":
+                    return self._remake_assemble_action(args)
+                return {
+                    "isError": True,
+                    "content": [{"type": "text", "text": f"Unsupported action '{action}'. Use 'prepare', 'assemble', or 'search'."}],
+                }
+            except Exception as e:
+                return {
+                    "isError": True,
+                    "content": [{"type": "text", "text": f"rp_remake_run({action}) error: {e}"}],
+                }
+
     def handle_request(self, msg: Dict[str, Any]) -> None:
         req_id = msg.get("id")
         method = msg.get("method", "")
@@ -1290,6 +1598,123 @@ class PortraitServer:
                                     {"type": "global", "title": self._t("RP 角色库", "RP Library")},
                                 ]
                             },
+                        },
+                    },
+                    {
+                        "name": "rp_remake_run",
+                        "title": "Roleplay Remake Runner",
+                        "description": "Low-token 2-call fast-path for roleplay continuation startup packs: prepare (locates chat, analyzes style, builds <=42KB/<=760-line brief.md, returns <=3KB metadata), assemble (accepts inline summary object/JSON string, validates with soft warnings, writes 6-layer XML .txt, returns <=1KB receipt), and search.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "action": {
+                                    "type": "string",
+                                    "enum": ["prepare", "assemble", "search"],
+                                    "description": "Pipeline action to execute.",
+                                },
+                                "query": {
+                                    "type": "string",
+                                    "description": "Conversation title keyword for prepare or search.",
+                                },
+                                "conv_id": {
+                                    "type": "string",
+                                    "description": "Native Antigravity conversation UUID for prepare.",
+                                },
+                                "input_path": {
+                                    "type": "string",
+                                    "description": "External .txt/.md chat log path for prepare (Mode 2).",
+                                },
+                                "workdir": {
+                                    "type": "string",
+                                    "description": "Workdir path returned by prepare, passed into assemble.",
+                                },
+                                "manifest_path": {
+                                    "type": "string",
+                                    "description": "Optional explicit manifest.json path for assemble.",
+                                },
+                                "summary": {
+                                    "type": "object",
+                                    "description": "4-field summary object for assemble: current_story_status, story_memory, worldbook_note, cleaned_character_card.",
+                                    "properties": {
+                                        "current_story_status": {"type": "string"},
+                                        "story_memory": {"type": "string"},
+                                        "worldbook_note": {"type": "string"},
+                                        "cleaned_character_card": {"type": "string"},
+                                        "style_rules_override": {"type": "string"},
+                                    },
+                                },
+                                "summary_path": {
+                                    "type": "string",
+                                    "description": "Optional path to an existing summary.json file for assemble.",
+                                },
+                                "volume": {
+                                    "type": "string",
+                                    "description": "Optional output filename volume suffix (e.g. 第二卷启动包).",
+                                },
+                                "out_dir": {
+                                    "type": "string",
+                                    "description": "Optional custom output directory for assemble.",
+                                },
+                                "filename": {
+                                    "type": "string",
+                                    "description": "Optional custom output filename for assemble.",
+                                },
+                                "overwrite": {
+                                    "type": "boolean",
+                                    "description": "Overwrite existing output file instead of auto-numbering.",
+                                },
+                                "rolling": {
+                                    "type": "boolean",
+                                    "description": "Merge and compress previous volume memory when available.",
+                                },
+                                "recent_turns": {
+                                    "type": "integer",
+                                    "description": "Target clean tail User+AI pairs for recent_dialogue.",
+                                },
+                                "max_recent_chars": {
+                                    "type": "integer",
+                                    "description": "Soft character cap for multi-pair recent_dialogue before stepping back to final 1 pair.",
+                                },
+                                "user_name": {
+                                    "type": "string",
+                                    "description": "Optional manual user/protagonist speaker name override.",
+                                },
+                                "char_name": {
+                                    "type": "string",
+                                    "description": "Optional manual AI character speaker name override.",
+                                },
+                                "worldbook": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                    "description": "Optional explicit worldbook file paths.",
+                                },
+                                "chat_lorebook": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                    "description": "Optional explicit chat lorebook IDs in PLUGIN_DATA.",
+                                },
+                                "card": {
+                                    "type": "string",
+                                    "description": "Optional explicit character card file path.",
+                                },
+                                "user_persona": {
+                                    "type": "string",
+                                    "description": "Optional explicit user persona file path.",
+                                },
+                                "prev_pack": {
+                                    "type": "string",
+                                    "description": "Optional explicit previous startup pack .txt path.",
+                                },
+                                "character_id": {
+                                    "type": "string",
+                                    "description": "Optional Chara Card V2 character_id in PLUGIN_DATA.",
+                                },
+                                "limit": {
+                                    "type": "integer",
+                                    "description": "Max candidate rows returned by search.",
+                                },
+                            },
+                            "required": ["action"],
                         },
                     },
                     {
@@ -1600,6 +2025,7 @@ class PortraitServer:
             meta = params.get("_meta")
             dispatch = {
                 "open_rp_portrait": lambda a: self.tool_open_rp_portrait(a, meta=meta),
+                "rp_remake_run": lambda a: self.tool_rp_remake_run(a, meta=meta),
                 "get_state": lambda a: self.tool_get_state(a, meta=meta),
                 "get_portrait_image": self.tool_get_portrait_image,
                 "upload_portrait": lambda a: self.tool_upload_portrait(a, meta=meta),

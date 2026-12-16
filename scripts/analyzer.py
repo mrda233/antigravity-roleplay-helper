@@ -219,6 +219,47 @@ def extract_turn_keywords(text, max_terms=6):
     return out
 
 
+def _utf8_len(text):
+    return len((text or '').encode('utf-8'))
+
+
+def _trim_single_line_utf8(line, max_bytes):
+    """Trim a single line to at most max_bytes in UTF-8 without breaking multi-byte characters."""
+    if _utf8_len(line) <= max_bytes:
+        return line
+    if max_bytes <= 4:
+        return ''
+    suffix = '…'
+    suffix_bytes = _utf8_len(suffix)
+    raw = line.encode('utf-8')[:max(0, max_bytes - suffix_bytes)]
+    return raw.decode('utf-8', errors='ignore') + suffix
+
+
+def _cap_lines_block(lines, max_bytes, max_lines, ellipsis_line='... [前序内容过长，已按行边界截断] ...'):
+    """Cap a multi-line block strictly by UTF-8 byte budget and line count on line boundaries."""
+    if not lines:
+        return []
+    text = '\n'.join(lines)
+    if _utf8_len(text) <= max_bytes and len(lines) <= max_lines:
+        return list(lines)
+
+    out = []
+    ell_bytes = _utf8_len(ellipsis_line) + 1
+    budget_b = max(0, max_bytes - ell_bytes)
+    budget_l = max(1, max_lines - 1)
+    used_b = 0
+    for ln in lines:
+        ln_b = _utf8_len(ln) + (1 if out else 0)
+        if len(out) >= budget_l or used_b + ln_b > budget_b:
+            if not out and budget_b > 16:
+                out.append(_trim_single_line_utf8(ln, budget_b))
+            break
+        out.append(ln)
+        used_b += ln_b
+    out.append(ellipsis_line)
+    return out
+
+
 def build_compact_brief(
     turns,
     user_name,
@@ -227,15 +268,15 @@ def build_compact_brief(
     prev_xml=None,
     rolling=True,
     chaotic_turn1_text='',
-    budget_chars=24000,
+    budget_chars=None,
+    max_bytes=42000,
+    max_lines=760,
 ):
     """
-    Build a compact analysis brief (~10k-24k chars) for the LLM to distill milestones & memes
-    without reading the full 100k+ log.
-    - Preserves full user inputs (capped per turn for extreme inputs)
-    - Widens AI head snippet (~420 chars) on image-bearing turns to capture outfit/visual descriptions
-    - Extracts mid-paragraph quoted/bolded motifs per AI turn
-    - Adaptively scales snippet sizes if the log exceeds 120 turns
+    Build a compact analysis brief guaranteed to fit inside a single read_file call:
+      - Dual hard cap: UTF-8 <= max_bytes (default 42,000 B < 46,080 B) AND <= max_lines (default 760 < 800)
+      - Separate budgets for inherited prefix vs. current-volume timeline
+      - Message/line-boundary truncation (never slices mid-line or mid-UTF-8 char)
     """
     total_turns = len(turns)
     # Adaptive scaling for very long chats (>120 messages)
@@ -255,34 +296,47 @@ def build_compact_brief(
         ai_img_head_len = 220
         user_cap = 220
 
-    lines = []
-    lines.append(f"# 对话分析压缩简报（{user_name} × {char_name}）")
-    lines.append(
-        f"- 总消息数：{total_turns} 条 | AI有效回复：{stats['clean_ai_count']}/{stats['ai_turn_count']} 轮 | "
-        f"中位字数：{stats['char_median']} 字 | 中位段数：{stats['para_median']} 段 | "
-        f"视角：{stats['pov']} | 排版：{stats['narration_format']} | 无限滚动：{'开启' if rolling else '关闭'}"
-    )
-    lines.append("")
+    header_lines = [
+        f"# 对话分析压缩简报（{user_name} × {char_name}）",
+        (
+            f"- 总消息数：{total_turns} 条 | AI有效回复：{stats['clean_ai_count']}/{stats['ai_turn_count']} 轮 | "
+            f"中位字数：{stats['char_median']} 字 | 中位段数：{stats['para_median']} 段 | "
+            f"视角：{stats['pov']} | 排版：{stats['narration_format']} | 无限滚动：{'开启' if rolling else '关闭'}"
+        ),
+        "",
+    ]
 
+    # Separate budget for inherited prefix (prev_xml + optional chaotic turn 1)
+    prefix_raw_lines = []
     if rolling and prev_xml:
-        lines.append("## 【上卷继承记忆（供增量合并与分层里程碑压缩）】")
+        prefix_raw_lines.append("## 【上卷继承记忆（供增量合并与分层里程碑压缩）】")
         if prev_xml.get('current_story_status'):
-            lines.append("### 上卷 `<current_story_status>`（合并旧梗时去重并只更新演变内容与最新状态；输出标题请用自然措辞如「按需自然调用」，切勿写入 Upsert 等工程术语）：")
-            lines.append(prev_xml['current_story_status'])
-            lines.append("")
+            prefix_raw_lines.append("### 上卷 `<current_story_status>`（合并旧梗时去重并只更新演变内容与最新状态；输出标题请用自然措辞如「按需自然调用」，切勿写入 Upsert 等工程术语）：")
+            prefix_raw_lines.extend(str(prev_xml['current_story_status']).replace('\r\n', '\n').replace('\r', '\n').split('\n'))
+            prefix_raw_lines.append("")
         if prev_xml.get('story_memory'):
-            lines.append("### 上卷 `<story_memory>`（请对更早的卷压缩为 ≤300–500 字里程碑，保留本卷高价值里程碑并去流水账）：")
-            lines.append(prev_xml['story_memory'])
-            lines.append("")
+            prefix_raw_lines.append("### 上卷 `<story_memory>`（请对更早的卷压缩为 ≤300–500 字里程碑，保留本卷高价值里程碑并去流水账）：")
+            prefix_raw_lines.extend(str(prev_xml['story_memory']).replace('\r\n', '\n').replace('\r', '\n').split('\n'))
+            prefix_raw_lines.append("")
 
     if chaotic_turn1_text:
-        lines.append("## 【待剥离的混沌首轮文本（内含旧开场剧情 + 内嵌角色设定）】")
-        lines.append("请从中剥离掉旧开场剧情/动作指令，仅提纯出干净的纯角色设定（写入 cleaned_character_card）：")
-        lines.append(chaotic_turn1_text[:5000])
-        lines.append("")
+        prefix_raw_lines.append("## 【待剥离的混沌首轮文本（内含旧开场剧情 + 内嵌角色设定）】")
+        prefix_raw_lines.append("请从中剥离掉旧开场剧情/动作指令，仅提纯出干净的纯角色设定（写入 cleaned_character_card）：")
+        prefix_raw_lines.extend(str(chaotic_turn1_text[:5000]).replace('\r\n', '\n').replace('\r', '\n').split('\n'))
+        prefix_raw_lines.append("")
 
-    lines.append("## 【本卷对话压缩时间线（全量用户输入 + AI头尾摘要 + 插图轮加长 + 中段高频梗）】")
+    prefix_max_bytes = min(16000, max(2000, int(max_bytes * 0.40)))
+    prefix_max_lines = min(220, max(30, int(max_lines * 0.32)))
+    prefix_lines = _cap_lines_block(
+        prefix_raw_lines,
+        max_bytes=prefix_max_bytes,
+        max_lines=prefix_max_lines,
+        ellipsis_line='... [上卷继承文本超出前置区预算，已按行边界截断] ...',
+    )
 
+    timeline_heading = ["## 【本卷对话压缩时间线（全量用户输入 + AI头尾摘要 + 插图轮加长 + 中段高频梗）】"]
+
+    timeline_entries = []
     prev_had_image = False
     u_no = 0
     a_no = 0
@@ -300,17 +354,27 @@ def build_compact_brief(
                 for tag in ('<worldbook', '<character_card', '<chat_lorebook', '<character_lorebook')
             )
             if idx == 0 and (has_xml_pack or (len(content) > 800 and '# 角色名称' in content)):
-                preview = re.sub(r'<worldbook\b[^>]*>.*?</worldbook>', '[世界书已剥离]', content, flags=re.DOTALL | re.I)
-                preview = re.sub(r'<character_card\b[^>]*>.*?</character_card>', '[角色卡已剥离]', preview, flags=re.DOTALL | re.I)
+                preview = re.sub(
+                    r'(?im)^[ \t]*<worldbook(?:\s+[^>\n]*)?>[ \t]*\n.*?\n[ \t]*</worldbook>[ \t]*$',
+                    '[世界书已剥离]',
+                    content,
+                    flags=re.DOTALL,
+                )
+                preview = re.sub(
+                    r'(?im)^[ \t]*<character_card(?:\s+[^>\n]*)?>[ \t]*\n.*?\n[ \t]*</character_card>[ \t]*$',
+                    '[角色卡已剥离]',
+                    preview,
+                    flags=re.DOTALL,
+                )
                 preview = re.sub(r'\s+', ' ', preview).strip()[:180]
                 img_tag = ' [含插图]' if has_img else ''
-                lines.append(f"[U{u_no}]{img_tag} (首轮长设定启动，开头：{preview}...)")
+                timeline_entries.append(f"[U{u_no}]{img_tag} (首轮长设定启动，开头：{preview}...)")
             else:
                 compact_u = re.sub(r'\s+', ' ', content)
                 if len(compact_u) > user_cap:
                     compact_u = compact_u[:user_cap] + '…'
                 img_tag = ' [含插图]' if has_img else ''
-                lines.append(f"[U{u_no}]{img_tag} {compact_u}")
+                timeline_entries.append(f"[U{u_no}]{img_tag} {compact_u}")
         else:
             a_no += 1
             paras = [p.strip() for p in content.split('\n') if p.strip()]
@@ -322,29 +386,132 @@ def build_compact_brief(
             kws = extract_turn_keywords(content, max_terms=5)
             kw_str = f" | 关键词:{','.join(kws)}" if kws else ''
             img_note = ' [承接插图外观]' if prev_had_image else ''
-            lines.append(
+            timeline_entries.append(
                 f"  -> [AI{a_no}] ({len(content)}字){img_note} 头:{head_snip} | 尾:{tail_snip}{kw_str}"
             )
             prev_had_image = False
 
-    brief = '\n'.join(lines)
-    # Hard safety cap if still over budget
-    if len(brief) > budget_chars:
-        keep_head = int(budget_chars * 0.45)
-        keep_tail = budget_chars - keep_head - 80
-        brief = (
-            brief[:keep_head]
-            + "\n\n... [中段部分流水轮次已按预算截断，优先保留开端、转折与近期高潮] ...\n\n"
-            + brief[-keep_tail:]
+    fixed_lines = header_lines + prefix_lines + timeline_heading
+    fixed_bytes = _utf8_len('\n'.join(fixed_lines)) + 1
+    rem_bytes = max(512, max_bytes - fixed_bytes)
+    rem_lines = max(4, max_lines - len(fixed_lines))
+
+    # Optional legacy budget_chars support if explicitly passed by a caller
+    effective_rem_chars = None
+    if budget_chars is not None and budget_chars > 0:
+        fixed_chars = len('\n'.join(fixed_lines)) + 1
+        effective_rem_chars = max(256, budget_chars - fixed_chars)
+
+    def _fits_timeline(entries):
+        joined = '\n'.join(entries)
+        if len(entries) > rem_lines:
+            return False
+        if _utf8_len(joined) > rem_bytes:
+            return False
+        if effective_rem_chars is not None and len(joined) > effective_rem_chars:
+            return False
+        return True
+
+    if _fits_timeline(timeline_entries):
+        selected_timeline = timeline_entries
+    else:
+        # Message/line-boundary head + tail selection (30% head opening, 70% recent climax)
+        marker_tpl = "... [中段 {omitted} 条消息已按预算截断，优先保留开端、转折与近期高潮] ..."
+        marker_reserve_bytes = _utf8_len(marker_tpl.format(omitted=99999)) + 2
+        marker_reserve_chars = len(marker_tpl.format(omitted=99999)) + 2
+        avail_bytes = max(256, rem_bytes - marker_reserve_bytes)
+        avail_lines = max(2, rem_lines - 1)
+        avail_chars = (
+            max(200, effective_rem_chars - marker_reserve_chars)
+            if effective_rem_chars is not None
+            else None
         )
-    return brief
+
+        head_byte_budget = int(avail_bytes * 0.30)
+        head_line_budget = max(1, int(avail_lines * 0.30))
+        head_char_budget = int(avail_chars * 0.30) if avail_chars is not None else None
+
+        head_sel = []
+        hb = 0
+        hc = 0
+        for entry in timeline_entries:
+            eb = _utf8_len(entry) + (1 if head_sel else 0)
+            ec = len(entry) + (1 if head_sel else 0)
+            if len(head_sel) >= head_line_budget or hb + eb > head_byte_budget:
+                break
+            if head_char_budget is not None and hc + ec > head_char_budget:
+                break
+            head_sel.append(entry)
+            hb += eb
+            hc += ec
+
+        tail_byte_budget = max(128, avail_bytes - hb)
+        tail_line_budget = max(1, avail_lines - len(head_sel))
+        tail_char_budget = max(128, avail_chars - hc) if avail_chars is not None else None
+
+        tail_rev = []
+        tb = 0
+        tc = 0
+        min_tail_idx = len(head_sel)
+        for idx in range(len(timeline_entries) - 1, min_tail_idx - 1, -1):
+            entry = timeline_entries[idx]
+            eb = _utf8_len(entry) + (1 if tail_rev else 0)
+            ec = len(entry) + (1 if tail_rev else 0)
+            if len(tail_rev) >= tail_line_budget or tb + eb > tail_byte_budget:
+                break
+            if tail_char_budget is not None and tc + ec > tail_char_budget:
+                break
+            tail_rev.append(entry)
+            tb += eb
+            tc += ec
+
+        tail_sel = list(reversed(tail_rev))
+        omitted = max(0, len(timeline_entries) - len(head_sel) - len(tail_sel))
+        if omitted > 0:
+            marker = marker_tpl.format(omitted=omitted)
+            selected_timeline = head_sel + [marker] + tail_sel
+        else:
+            selected_timeline = head_sel + tail_sel
+
+    all_lines = fixed_lines + selected_timeline
+    # Final hard-cap safety net on line boundaries (guaranteed <= max_bytes & <= max_lines)
+    if len(all_lines) > max_lines or _utf8_len('\n'.join(all_lines)) > max_bytes:
+        all_lines = _cap_lines_block(
+            all_lines,
+            max_bytes=max_bytes,
+            max_lines=max_lines,
+            ellipsis_line='... [简报达到单次读取上限，尾部已按行边界收口] ...',
+        )
+
+    return '\n'.join(all_lines)
 
 
-def select_recent_dialogue(turns, user_name, char_name, speaker_style='bracket', recent_pairs=2, min_chars=1800):
+def _slice_tail_pairs(cleaned, pair_count):
+    """Return the last `pair_count` pairs aligned to a natural User boundary when possible."""
+    if not cleaned:
+        return []
+    target_msgs = max(2, int(pair_count) * 2)
+    start_idx = max(0, len(cleaned) - target_msgs)
+    if start_idx > 0 and cleaned[start_idx]['role'] == 'assistant' and cleaned[start_idx - 1]['role'] == 'user':
+        start_idx -= 1
+    return cleaned[start_idx:]
+
+
+def select_recent_dialogue(
+    turns,
+    user_name,
+    char_name,
+    speaker_style='bracket',
+    recent_pairs=2,
+    min_chars=1800,
+    max_chars=4200,
+):
     """
     Pick the cleanest last N User+AI pairs as verbatim style/scene anchors.
     - Filters trailing truncated AI retries and consecutive duplicate User sends
-    - Auto-expands by +1 pair if selected text is shorter than min_chars (e.g. brief goodnight turn)
+    - Auto-expands by +1 pair if selected text is shorter than min_chars AND still fits max_chars
+    - Soft-caps overly long multi-pair tails by stepping back to the full final 1 User+AI pair
+      (never truncates the final AI reply body itself)
     """
     if not turns:
         return ""
@@ -354,7 +521,7 @@ def select_recent_dialogue(turns, user_name, char_name, speaker_style='bracket',
 
     # Clean out obviously aborted AI turns and superseded consecutive duplicate user turns
     cleaned = []
-    for i, t in enumerate(turns):
+    for t in turns:
         if t['role'] == 'assistant' and is_likely_truncated_ai(t['content'], median_len=med_ai):
             continue
         if t['role'] == 'user' and cleaned and cleaned[-1]['role'] == 'user':
@@ -366,22 +533,24 @@ def select_recent_dialogue(turns, user_name, char_name, speaker_style='bracket',
     if not cleaned:
         cleaned = turns
 
-    target_msgs = max(2, recent_pairs * 2)
-    selected = cleaned[-target_msgs:]
-    # Ensure we start on a natural boundary (if we have enough messages and selected starts on assistant
-    # while previous is user, include that preceding user turn)
-    start_idx = max(0, len(cleaned) - target_msgs)
-    if start_idx > 0 and cleaned[start_idx]['role'] == 'assistant' and cleaned[start_idx - 1]['role'] == 'user':
-        start_idx -= 1
-        selected = cleaned[start_idx:]
+    def _chars_of(msgs):
+        return sum(len(m['content']) for m in msgs)
 
-    # Auto-expand by 1 more pair if tail turns are unusually short
-    total_len = sum(len(t['content']) for t in selected)
-    if total_len < min_chars and start_idx >= 2:
-        start_idx = max(0, start_idx - 2)
-        if start_idx > 0 and cleaned[start_idx]['role'] == 'assistant' and cleaned[start_idx - 1]['role'] == 'user':
-            start_idx -= 1
-        selected = cleaned[start_idx:]
+    pairs = max(1, int(recent_pairs))
+    selected = _slice_tail_pairs(cleaned, pairs)
+
+    # Step down gracefully toward the full final 1 pair if multi-pair tail exceeds max_chars
+    if max_chars and max_chars > 0:
+        while pairs > 1 and _chars_of(selected) > max_chars:
+            pairs -= 1
+            selected = _slice_tail_pairs(cleaned, pairs)
+
+    # Auto-expand by +1 pair only when tail is unusually short AND expansion stays within max_chars
+    if min_chars and _chars_of(selected) < min_chars:
+        expanded = _slice_tail_pairs(cleaned, pairs + 1)
+        if len(expanded) > len(selected):
+            if not max_chars or max_chars <= 0 or _chars_of(expanded) <= max_chars:
+                selected = expanded
 
     blocks = []
     for t in selected:

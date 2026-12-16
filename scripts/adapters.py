@@ -150,12 +150,30 @@ def clean_message_content(text, strip_think=True):
 # ---------------------------------------------------------------------------
 
 def extract_xml_blocks(text):
-    """Extract known remake XML blocks from a startup pack or Turn 1 prompt."""
+    """
+    Extract known top-level remake XML blocks from a startup pack or Turn 1 prompt.
+    Uses line-anchored block matching so inline backticked references such as
+    `<recent_dialogue>` or `<current_story_status>` in instructions/prose can never
+    swallow surrounding blocks.
+    """
     if not text:
         return {}
+    norm = text.replace('\r\n', '\n').replace('\r', '\n')
     found = {}
     for tag in XML_PACK_TAGS:
-        m = re.search(r'<' + tag + r'\b[^>]*>(.*?)</' + tag + r'>', text, flags=re.DOTALL | re.I)
+        # 1) Standard multi-line XML block with opening and closing tags on their own lines
+        m = re.search(
+            r'^[ \t]*<' + tag + r'(?:\s+[^>\n]*)?>[ \t]*\n(.*?)\n[ \t]*</' + tag + r'>[ \t]*$',
+            norm,
+            flags=re.MULTILINE | re.DOTALL | re.I,
+        )
+        if not m:
+            # 2) Fallback: single-line block anchored at line start/end (still immune to inline mentions)
+            m = re.search(
+                r'^[ \t]*<' + tag + r'(?:\s+[^>\n]*)?>([^\n]*?)</' + tag + r'>[ \t]*$',
+                norm,
+                flags=re.MULTILINE | re.I,
+            )
         if m:
             body = m.group(1).strip()
             if body:
@@ -167,11 +185,19 @@ def extract_character_id_attr(text):
     """Extract character_id attribute from XML tags such as <character_card character_id='...'>."""
     if not text:
         return None
+    norm = text.replace('\r\n', '\n').replace('\r', '\n')
+    # Prefer line-anchored opening tags to avoid matching inline backticked examples
     m = re.search(
-        r'<(?:character_card|roleplay_session|worldbook)\b[^>]*\bcharacter_id\s*=\s*["\']([^"\']+)["\']',
-        text,
-        flags=re.I,
+        r'^[ \t]*<(?:character_card|roleplay_session|worldbook)\b[^>\n]*\bcharacter_id\s*=\s*["\']([^"\']+)["\']',
+        norm,
+        flags=re.MULTILINE | re.I,
     )
+    if not m:
+        m = re.search(
+            r'(?<!`)<(?:character_card|roleplay_session|worldbook)\b[^>\n]*\bcharacter_id\s*=\s*["\']([^"\']+)["\']',
+            norm,
+            flags=re.I,
+        )
     return m.group(1).strip() if m and m.group(1).strip() else None
 
 
@@ -184,22 +210,25 @@ def has_startup_pack_xml(text):
 
 
 def strip_embedded_guardrails(tag, content):
-    """Remove boilerplate module header/rules injected by our own template when rolling."""
+    """
+    Remove boilerplate module header/rules injected by our own template when rolling.
+    Backward-compatible with both legacy and slimmed guardrail headers.
+    """
     if not content:
         return ""
-    s = content.strip()
-    if tag == 'worldbook':
-        # Keep user's actual worldbook body if our own header block was prepended
-        m = re.search(r'^# 世界观[^\n]*\n【模块使用规则】.*?\n\n', s, flags=re.DOTALL)
-        if m:
-            s = s[m.end():].strip()
-    elif tag == 'character_card':
-        m = re.search(r'^# 扮演角色[^\n]*\n【用户角色[^\n]*\n\n', s, flags=re.DOTALL)
-        if m:
-            s = s[m.end():].strip()
-    elif tag == 'user_persona':
-        m = re.search(r'^# 用户角色设定[^\n]*\n【使用边界[^\n]*\n\n', s, flags=re.DOTALL)
-        if m:
+    s = content.replace('\r\n', '\n').replace('\r', '\n').strip()
+    patterns = {
+        'worldbook': r'^# 世界观[^\n]*\n【模块使用规则】.*?\n\n',
+        'character_card': r'^# 扮演角色[^\n]*\n【(?:用户角色|交互边界)[^\n]*\n\n',
+        'user_persona': r'^# 用户角色设定[^\n]*\n【(?:使用边界|仅供理解)[^\n]*\n\n',
+    }
+    pat = patterns.get(tag)
+    if pat:
+        # Strip up to 2 layers in case an older roll accidentally duplicated a header
+        for _ in range(2):
+            m = re.search(pat, s, flags=re.DOTALL)
+            if not m:
+                break
             s = s[m.end():].strip()
     return s
 

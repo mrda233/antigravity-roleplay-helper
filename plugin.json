@@ -1,7 +1,7 @@
 {
   "name": "antigravity-roleplay-helper",
   "displayName": "Roleplay Helper",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "logo": "assets/logo.svg",
   "description": "All-in-one roleplay toolkit for Antigravity: low-token continuation startup packs (remake) + zero-token auto-detecting side-pane character portrait viewer + natural-language character library manager."
 }

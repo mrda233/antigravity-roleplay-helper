@@ -224,7 +224,7 @@ def _build_static_sections(
 
     up_headers = [
         f"# 用户角色设定：{user_name}",
-        f"【使用边界：仅供理解{user_name}的外貌、能力与性格底色。严禁替{user_name}生成台词、心理描写或决定下一步行动；严禁开启全知读心视角！】",
+        f"【仅供理解{user_name}的外貌、能力与性格底色】",
     ]
     user_persona_section = build_section("user_persona", up_headers, user_persona_body)
 
